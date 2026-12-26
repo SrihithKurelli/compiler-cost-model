@@ -74,36 +74,38 @@ For this paired comparison, the bootstrap 95% CI for the MAPE mean difference (o
 4. **Mean regret is highly skewed.** It is accompanied by median and P90 regret in the run logs; avoid interpreting the mean alone as a typical per-program loss.
 5. **The XGBoost comparison is not included in this table.** The existing XGBoost pilot used a separate 1,000-program protocol and must not be presented as if it were evaluated on this 5,000-program run's identical held-out set.
 
-## Two-seed replication summary
+## Three-seed replication summary
 
-The seed-2026 run completed all three model pipelines successfully. It used the same 5,000 training programs, 500 tuning programs, and 500 held-out test programs as seed 42. The program names in the held-out test per-program CSVs match across the two completed runs.
+Three matched 5,000-program runs completed successfully (model seeds 42, 2026, and 15). All use LOOPerSet revision `d97fc54`, dataset sampling seed 42, five epochs, 5,000 training programs, 500 tuning programs, and 500 held-out test programs. The per-program test IDs were checked across all three artifacts and are identical (500 programs for each model in each run).
 
-The table reports the mean and sample standard deviation of the two run-level program means. These are **two-seed pilot summaries**, not a stable estimate of performance across training randomness.
+The table reports the mean and sample standard deviation across the three run-level means (not a pooled 1,500-program estimate).
 
 | Metric | Ordered Transformer | Recursive LSTM | Orderless Transformer |
 |---|---:|---:|---:|
-| MAPE (%) ↓ | 50.17 ± 0.69 | 86.53 ± 0.30 | 50.30 ± 0.03 |
-| Spearman correlation ↑ | 0.4949 ± 0.0211 | 0.1402 ± 0.0228 | 0.4983 ± 0.0203 |
-| nDCG ↑ | 0.8728 ± 0.0064 | 0.7986 ± 0.0058 | 0.8779 ± 0.0123 |
-| nDCG@5 ↑ | 0.6387 ± 0.0141 | 0.4875 ± 0.0120 | 0.6620 ± 0.0429 |
-| nDCG@1 ↑ | 0.5688 ± 0.0211 | 0.4478 ± 0.0091 | 0.6071 ± 0.0492 |
-| Top-1 optimal (%) ↑ | 7.00 ± 1.13 | 3.20 ± 0.00 | 7.00 ± 0.57 |
-| Mean regret (%) ↓ | 325.16 ± 99.78 | 744.93 ± 82.09 | 216.12 ± 62.48 |
+| MAPE (%) ↓ | 50.51 ± 0.77 | 85.48 ± 1.84 | 50.22 ± 0.15 |
+| Spearman correlation ↑ | 0.4902 ± 0.0170 | 0.1655 ± 0.0467 | 0.4886 ± 0.0221 |
+| nDCG ↑ | 0.8716 ± 0.0049 | 0.8042 ± 0.0107 | 0.8747 ± 0.0104 |
+| nDCG@5 ↑ | 0.6352 ± 0.0117 | 0.4986 ± 0.0210 | 0.6523 ± 0.0347 |
+| nDCG@1 ↑ | 0.5710 ± 0.0154 | 0.4584 ± 0.0194 | 0.5923 ± 0.0432 |
+| Top-1 optimal (%) ↑ | 7.67 ± 1.40 | 3.80 ± 1.04 | 6.67 ± 0.70 |
+| Mean regret (%) ↓ | 318.16 ± 71.59 | 705.10 ± 90.16 | 257.23 ± 83.81 |
 
-Across both completed seeds, the ordered Transformer outperformed the recursive LSTM on every listed metric. The orderless Transformer had slightly better two-seed mean ranking metrics and lower mean regret than the ordered Transformer, while MAPE was similar. However, the direction of some orderless-versus-ordered differences changed between seeds, so this is not conclusive evidence that removing positional encoding is better.
+Across all three seeds, the ordered Transformer outperformed the recursive LSTM on every listed mean metric. The orderless Transformer had lower mean MAPE and better mean ranking metrics/regret than the ordered Transformer, but the differences are small for some metrics and seed-level variation remains. In particular, the orderless model's Spearman and top-1 means do not exceed the ordered model's; therefore, do not claim a universal ranking win for the ablation.
 
-### Seed-15 replication status
+### Seed-15 replication
 
-The seed-15 workflow was attempted twice. Both attempts completed data preparation, compatibility audits, common-dataset construction, and Transformer training/evaluation, but the hosted runner was shut down during LSTM feature preparation for the tuning split. The retry log explicitly reports that the runner received a shutdown signal; it does not report a Python exception or model-training error. No complete seed-15 artifact was produced, so seed 15 is excluded from the table above.
+The retry [run #18](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51969564854) completed successfully on the pinned Ubuntu 24.04 runner. All 25 substantive workflow steps passed, including common-data preparation, compatibility audits, all three model trainings/evaluations, paired comparisons, summary generation, and artifact upload. Its artifact, `looperset-matched-comparison-run-51969564854`, contains 42 files (36,019,189 bytes; artifact ID 17927242190; retained until 2027-01-25).
 
-Do not interpret the interrupted seed-15 run as a model failure. A further attempt should be made only after deciding how to mitigate or avoid the hosted-runner interruption; do not silently treat partial outputs as a completed replication.
+The seed-15 artifact confirms 5,000 training programs (629,951 common schedules), 500 tuning programs (60,367 common schedules), and 500 held-out test programs (57,750 common schedules). All programs had valid templates, all identity schedules were retained, no unexpected compatibility errors occurred, and no test schedules were rejected. LSTM schedule rejections were 48 in training and 5 in tuning, and those schedules were excluded from both models' common datasets. The metadata confirms dataset sampling seed 42, model seed 15, five epochs, dataset revision `d97fc54`, CPU, Python 3.11.18, and PyTorch 2.16.0+cpu.
+
+This successful retry supersedes the earlier interrupted attempts. The previous runner shutdown was an infrastructure interruption, not evidence of a model failure. The new run completed without that interruption.
 
 ## Reproducibility
 
 The GitHub Actions artifact contains the experiment metadata, split manifest, compatibility audit CSV/JSON files, common train/tuning/test datasets, model checkpoints, training histories, predictions, per-program metrics, and paired comparison outputs.
 
-The exact artifact can be downloaded from the [Actions run page](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052). The run's artifact retention period is 30 days from 2026-12-26.
+The seed-42, seed-2026, and seed-15 artifacts are available from their respective [Actions run pages](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052), [seed-2026 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51930887261), and [seed-15 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51969564854). Artifacts are retained until 2027-01-25.
 
 ## Next experimental step
 
-Before increasing the dataset to 10,000 programs, complete at least one more successful 5,000-program training-seed replication and compare paired per-program metrics across seeds. Keep the same sampled programs, partitions, compatibility rules, and epoch budget. The interrupted seed-15 attempts do not count as replications. Only after replication and resource profiling should the project consider a 10,000-program run. The current workflow supports at most 5,000 training programs.
+The three successful 5,000-program replications now provide a useful training-seed sensitivity check on the same held-out programs. A 10,000-training-program experiment is not required to support the current claims, which are explicitly limited to this 5,000-program pilot. Consider 10,000 only if a separate scalability or larger-training-set research question is adopted; first extend the workflow's supported configurations and profile memory/runtime. The current matched workflow supports at most 5,000 training programs.
