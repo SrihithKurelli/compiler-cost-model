@@ -265,6 +265,14 @@ choices are defined in the workflow file. Each run uploads its metadata, audit r
 checkpoints, predictions, paired statistics, and split manifest as a GitHub Actions
 artifact.
 
+### Latest 5,000-program matched evaluation
+
+Three matched 5,000-program runs have completed successfully (model seeds 42, 2026, and 15). All use LOOPerSet revision `d97fc54`, dataset sampling seed 42, five epochs, and the same 5,000 training / 500 tuning / 500 held-out test programs. The three artifacts contain identical sets of 500 held-out test programs. Across the three seeds, the ordered Transformer outperformed the recursive LSTM on all reported mean metrics. The orderless Transformer showed similar MAPE and modestly stronger mean nDCG metrics, but not a uniform win across every ranking metric.
+
+The seed-15 retry completed successfully on the pinned Ubuntu 24.04 runner; all model stages and artifact upload passed. Its audit found 5,000 valid training programs, 500 valid tuning programs, 500 valid test programs, and zero unexpected compatibility errors. This supersedes the earlier interrupted seed-15 attempts.
+
+See the [5,000-program experiment report](docs/experiments/matched-5000-seed42.md) for three-seed mean ± sample SD, data audits, paired analyses, run provenance, limitations, and reproducibility information. The [seed-42 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052), [seed-2026 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51930887261), and [seed-15 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51969564854) contain their respective checkpoints, predictions, split manifests, and audit outputs.
+
 ### Order-agnostic XGBoost feature baseline
 
 The repository also includes an XGBoost regression baseline that predicts schedule
