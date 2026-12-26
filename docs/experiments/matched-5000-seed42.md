@@ -109,3 +109,20 @@ The seed-42, seed-2026, and seed-15 artifacts are available from their respectiv
 ## Next experimental step
 
 The three successful 5,000-program replications now provide a useful training-seed sensitivity check on the same held-out programs. A 10,000-training-program experiment is not required to support the current claims, which are explicitly limited to this 5,000-program pilot. Consider 10,000 only if a separate scalability or larger-training-set research question is adopted; first extend the workflow's supported configurations and profile memory/runtime. The current matched workflow supports at most 5,000 training programs.
+
+
+### Paired comparison across the three seeds
+
+To complement the per-seed analyses, per-program metrics were first averaged across the three training seeds for each of the same 500 held-out program IDs. A paired bootstrap then resampled those 500 programs (10,000 resamples) to estimate confidence intervals for the mean model differences. Differences below are **Ordered Transformer minus comparator**; negative MAPE/regret and positive ranking/top-1 differences favor the ordered Transformer.
+
+| Metric | Ordered − LSTM | 95% paired bootstrap CI | Ordered − Orderless | 95% paired bootstrap CI |
+|---|---:|---:|---:|---:|
+| MAPE (percentage points) | −34.97 | [−37.73, −31.95] | +0.30 | [−0.35, +1.01] |
+| Spearman | +0.3246 | [+0.2932, +0.3560] | +0.0015 | [−0.0074, +0.0101] |
+| nDCG | +0.06735 | [+0.05976, +0.07512] | −0.00309 | [−0.00556, −0.00061] |
+| nDCG@5 | +0.13666 | [+0.11775, +0.15601] | −0.01705 | [−0.02653, −0.00757] |
+| nDCG@1 | +0.11265 | [+0.09062, +0.13433] | −0.02123 | [−0.03298, −0.00956] |
+| Top-1 optimal (percentage points) | +3.87 | [+1.87, +5.87] | +1.00 | [−0.13, +2.13] |
+| Mean regret (percentage points) | −386.93 | [−532.65, −240.30] | +60.93 | [+31.09, +97.46] |
+
+This paired analysis treats the program as the resampling unit and averages its metric over the three seeds before resampling. It therefore estimates paired differences on this fixed 500-program test set while incorporating the three observed training runs; it is not a claim of independent generalization across datasets or program populations. With only three training seeds, seed-level uncertainty remains imprecisely estimated. The ordered Transformer is clearly ahead of the LSTM on this matched sample. The ordered-versus-orderless comparison is mixed: orderless has better mean nDCG metrics and lower mean regret, while MAPE and Spearman differences are not distinguishable from zero by these intervals; top-1 difference is also inconclusive.
