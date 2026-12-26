@@ -42,7 +42,7 @@ concurrency:
 jobs:
   matched-comparison:
     name: Prepare common data, train both models and compare
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 300
     env:
       DATASET_REVISION: d97fc54
