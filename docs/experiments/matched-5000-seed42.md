@@ -9,6 +9,8 @@
 - Configuration: 5,000 training programs, 1,000 candidate validation programs, seed 42, five epochs, CPU
 - Runtime: Python 3.11.18, PyTorch 2.16.0+cpu, GitHub-hosted Linux runner
 
+A second matched run used the same sampled training, tuning, and held-out programs with model seed 2026. Its full artifact is available from [Actions run #17](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51930887261). Both completed runs passed the compatibility and common-dataset checks.
+
 The 1,000 candidate validation programs were split by program into 500 tuning programs and 500 held-out test programs. The test set was not used for checkpoint selection. All models were evaluated on the same held-out programs and common accepted schedules.
 
 ## Data and compatibility audit
@@ -72,6 +74,30 @@ For this paired comparison, the bootstrap 95% CI for the MAPE mean difference (o
 4. **Mean regret is highly skewed.** It is accompanied by median and P90 regret in the run logs; avoid interpreting the mean alone as a typical per-program loss.
 5. **The XGBoost comparison is not included in this table.** The existing XGBoost pilot used a separate 1,000-program protocol and must not be presented as if it were evaluated on this 5,000-program run's identical held-out set.
 
+## Two-seed replication summary
+
+The seed-2026 run completed all three model pipelines successfully. It used the same 5,000 training programs, 500 tuning programs, and 500 held-out test programs as seed 42. The program names in the held-out test per-program CSVs match across the two completed runs.
+
+The table reports the mean and sample standard deviation of the two run-level program means. These are **two-seed pilot summaries**, not a stable estimate of performance across training randomness.
+
+| Metric | Ordered Transformer | Recursive LSTM | Orderless Transformer |
+|---|---:|---:|---:|
+| MAPE (%) ↓ | 50.17 ± 0.69 | 86.53 ± 0.30 | 50.30 ± 0.03 |
+| Spearman correlation ↑ | 0.4949 ± 0.0211 | 0.1402 ± 0.0228 | 0.4983 ± 0.0203 |
+| nDCG ↑ | 0.8728 ± 0.0064 | 0.7986 ± 0.0058 | 0.8779 ± 0.0123 |
+| nDCG@5 ↑ | 0.6387 ± 0.0141 | 0.4875 ± 0.0120 | 0.6620 ± 0.0429 |
+| nDCG@1 ↑ | 0.5688 ± 0.0211 | 0.4478 ± 0.0091 | 0.6071 ± 0.0492 |
+| Top-1 optimal (%) ↑ | 7.00 ± 1.13 | 3.20 ± 0.00 | 7.00 ± 0.57 |
+| Mean regret (%) ↓ | 325.16 ± 99.78 | 744.93 ± 82.09 | 216.12 ± 62.48 |
+
+Across both completed seeds, the ordered Transformer outperformed the recursive LSTM on every listed metric. The orderless Transformer had slightly better two-seed mean ranking metrics and lower mean regret than the ordered Transformer, while MAPE was similar. However, the direction of some orderless-versus-ordered differences changed between seeds, so this is not conclusive evidence that removing positional encoding is better.
+
+### Seed-15 replication status
+
+The seed-15 workflow was attempted twice. Both attempts completed data preparation, compatibility audits, common-dataset construction, and Transformer training/evaluation, but the hosted runner was shut down during LSTM feature preparation for the tuning split. The retry log explicitly reports that the runner received a shutdown signal; it does not report a Python exception or model-training error. No complete seed-15 artifact was produced, so seed 15 is excluded from the table above.
+
+Do not interpret the interrupted seed-15 run as a model failure. A further attempt should be made only after deciding how to mitigate or avoid the hosted-runner interruption; do not silently treat partial outputs as a completed replication.
+
 ## Reproducibility
 
 The GitHub Actions artifact contains the experiment metadata, split manifest, compatibility audit CSV/JSON files, common train/tuning/test datasets, model checkpoints, training histories, predictions, per-program metrics, and paired comparison outputs.
@@ -80,4 +106,4 @@ The exact artifact can be downloaded from the [Actions run page](https://github.
 
 ## Next experimental step
 
-Before increasing the dataset to 10,000 programs, replicate the 5,000-program configuration with at least two additional training seeds and compare paired per-program metrics. Keep the same sampled programs, partitions, compatibility rules, and epoch budget. Only after replication and resource profiling should the project consider a 10,000-program run. The current successful run does not itself establish that a 10,000-program run is supported.
+Before increasing the dataset to 10,000 programs, complete at least one more successful 5,000-program training-seed replication and compare paired per-program metrics across seeds. Keep the same sampled programs, partitions, compatibility rules, and epoch budget. The interrupted seed-15 attempts do not count as replications. Only after replication and resource profiling should the project consider a 10,000-program run. The current workflow supports at most 5,000 training programs.
