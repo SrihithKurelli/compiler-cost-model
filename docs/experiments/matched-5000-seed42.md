@@ -35,6 +35,15 @@ Metrics below are program-level means over the 500 held-out programs. Lower MAPE
 | Top-1 optimal (%) ↑ | 6.2 | 3.2 | **7.4** |
 | Mean regret (%) ↓ | 395.71 | 802.98 | **171.93** |
 
+Because regret is strongly right-skewed, the median and 90th percentile are also important:
+
+| Regret statistic (%) | Ordered Transformer | Recursive LSTM | Orderless Transformer |
+|---|---:|---:|---:|
+| Median regret | 75.92 | 148.21 | **44.57** |
+| 90th percentile regret | 810.17 | 2,175.99 | **349.73** |
+
+These distributional statistics were recomputed directly from the 500 per-program prediction CSVs in the run artifact.
+
 ### Ordered Transformer versus recursive LSTM
 
 The paired comparison covers the same 500 programs. The ordered Transformer improved every reported metric:
