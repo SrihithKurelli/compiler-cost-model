@@ -267,22 +267,23 @@ artifact.
 
 ### Latest 5,000-program matched evaluation
 
-The latest completed matched run trained the ordered Transformer, original recursive-LSTM
-baseline, and orderless Transformer on 5,000 training programs and evaluated them on the
-same 500 held-out programs (with a separate 500-program tuning partition). The run used
-LOOPerSet revision `d97fc54`, seed 42, and five epochs.
+Two matched 5,000-program runs have completed successfully (model seeds 42 and 2026).
+Both use LOOPerSet revision `d97fc54`, five epochs, the same 5,000 training programs,
+500 tuning programs, and 500 held-out test programs. Across these two runs, the ordered
+Transformer outperformed the recursive LSTM on all reported held-out metrics. The
+orderless Transformer had slightly stronger two-seed mean ranking metrics and lower
+mean regret than the ordered Transformer, while MAPE was similar; some order-ablation
+differences varied by seed, so this is not a definitive conclusion.
 
-The ordered Transformer outperformed the recursive LSTM on all reported held-out
-metrics. The orderless Transformer achieved stronger ranking metrics and lower mean
-regret than the ordered Transformer, while their MAPE values were similar. This is a
-single-seed pilot, so it should not be interpreted as a definitive conclusion about
-transformation order or generalization.
+A seed-15 replication was interrupted twice by a GitHub-hosted runner shutdown during
+LSTM feature preparation. It produced no complete artifact and is excluded from the
+two-seed summary. Do not interpret this as a model failure.
 
-See the complete [5,000-program experiment report](docs/experiments/matched-5000-seed42.md)
-for the data audits, held-out metrics, paired bootstrap confidence intervals,
-limitations, and reproducibility details. The [GitHub Actions run and downloadable
-artifact](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052)
-contain the checkpoints, predictions, split manifest, and audit outputs.
+See the [5,000-program experiment report](docs/experiments/matched-5000-seed42.md)
+for the data audits, per-seed and two-seed metrics, paired analyses, interruption
+details, limitations, and reproducibility information. The [seed-42 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052)
+and [seed-2026 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51930887261)
+contain their respective checkpoints, predictions, split manifests, and audit outputs.
 
 ### Order-agnostic XGBoost feature baseline
 
