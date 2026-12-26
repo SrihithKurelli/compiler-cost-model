@@ -265,6 +265,25 @@ choices are defined in the workflow file. Each run uploads its metadata, audit r
 checkpoints, predictions, paired statistics, and split manifest as a GitHub Actions
 artifact.
 
+### Latest 5,000-program matched evaluation
+
+The latest completed matched run trained the ordered Transformer, original recursive-LSTM
+baseline, and orderless Transformer on 5,000 training programs and evaluated them on the
+same 500 held-out programs (with a separate 500-program tuning partition). The run used
+LOOPerSet revision `d97fc54`, seed 42, and five epochs.
+
+The ordered Transformer outperformed the recursive LSTM on all reported held-out
+metrics. The orderless Transformer achieved stronger ranking metrics and lower mean
+regret than the ordered Transformer, while their MAPE values were similar. This is a
+single-seed pilot, so it should not be interpreted as a definitive conclusion about
+transformation order or generalization.
+
+See the complete [5,000-program experiment report](docs/experiments/matched-5000-seed42.md)
+for the data audits, held-out metrics, paired bootstrap confidence intervals,
+limitations, and reproducibility details. The [GitHub Actions run and downloadable
+artifact](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052)
+contain the checkpoints, predictions, split manifest, and audit outputs.
+
 ### Order-agnostic XGBoost feature baseline
 
 The repository also includes an XGBoost regression baseline that predicts schedule
