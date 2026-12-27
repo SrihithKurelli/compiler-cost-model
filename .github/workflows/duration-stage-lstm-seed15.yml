@@ -1,7 +1,7 @@
 name: Duration stage - Recursive LSTM (seed 15)
 on:
   push:
-    branches: ["fix/staged-duration-training"]
+    branches: ["experiment/three-seed-duration-20"]
     paths: ["duration-trigger-lstm-seed15.txt"]
   workflow_dispatch:
     inputs:
