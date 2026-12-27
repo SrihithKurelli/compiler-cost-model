@@ -1,0 +1,7 @@
+source_run_id=52015137615
+artifact_id=17950658034
+seed=42
+epochs=20
+train_programs=5000
+tuning_programs=500
+test_programs=500
