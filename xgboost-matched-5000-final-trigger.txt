@@ -1,0 +1,1 @@
+Trigger final matched 5,000-program XGBoost run: seeds 42, 2026, 15; 2,000 rounds; 100-round tuning-only early stopping.
