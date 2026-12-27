@@ -29,6 +29,8 @@ def verify(root: Path) -> dict:
         raise ValueError("Expected exactly 20 epochs per model")
     if metadata.get("device") != "cpu":
         raise ValueError("Expected CPU experiment")
+    if split.get("seed") != 314159:
+        raise ValueError("Expected validation split seed 314159")
     if split.get("input_programs") != 1000 or split.get("tuning_programs") != 500 or split.get("heldout_test_programs") != 500:
         raise ValueError("Expected 1,000 candidates split into 500 tuning / 500 test")
     tuning = set(split.get("tuning_program_names", []))
