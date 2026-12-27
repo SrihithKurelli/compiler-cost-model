@@ -3,9 +3,6 @@ on:
   push:
     branches: ["experiment/three-seed-duration-20"]
     paths: ["duration-trigger-ordered-seed2026.txt", ".github/workflows/duration-stage-ordered-seed2026.yml"]
-  pull_request:
-    branches: ["main"]
-    paths: ["duration-trigger-ordered-seed2026.txt", ".github/workflows/duration-stage-ordered-seed2026.yml"]
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -19,7 +16,7 @@ concurrency:
   group: duration-ordered-seed2026
   cancel-in-progress: false
 jobs:
-  train-orderless:
+  train-ordered:
     runs-on: ubuntu-latest
     timeout-minutes: 240
     env:
