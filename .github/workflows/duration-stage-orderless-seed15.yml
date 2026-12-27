@@ -3,6 +3,9 @@ on:
   push:
     branches: ["experiment/three-seed-duration-20"]
     paths: ["duration-trigger-orderless-seed15.txt"]
+  pull_request:
+    branches: ["main"]
+    paths: ["duration-trigger-orderless-seed15.txt"]
   workflow_dispatch:
     inputs:
       source_run_id:
