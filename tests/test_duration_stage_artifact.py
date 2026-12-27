@@ -1,3 +1,4 @@
+import csv
 import gzip
 import json
 from pathlib import Path
@@ -17,7 +18,7 @@ def _bundle(root: Path, *, overlap: bool = False):
     }))
     tune = [f"t{i}" for i in range(500)]
     test = ([f"t{i}" for i in range(500)] if overlap else [f"x{i}" for i in range(500)])
-    (data / "validation_split_seed314159.json").write_text(json.dumps({
+    with (base / "audit").open("w") as stream:\n        pass\n    with (base / "audit" / "train_programs.csv").open("w", newline="") as stream:\n        writer = csv.writer(stream)\n        writer.writerow(["program_name"])\n        writer.writerows([[f"train{i}"] for i in range(5000)])\n    (data / "validation_split_seed314159.json").write_text(json.dumps({
         "input_programs": 1000, "tuning_programs": 500, "heldout_test_programs": 500,
         "tuning_program_names": tune, "heldout_test_program_names": test
     }))
