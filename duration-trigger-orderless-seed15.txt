@@ -1,0 +1,9 @@
+source_run_id=52015137615
+artifact_id=17950658034
+dataset_sampling_seed=42
+model_seed=15
+split_seed=314159
+epochs=20
+train_programs=5000
+tuning_programs=500
+test_programs=500
