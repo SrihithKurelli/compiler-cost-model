@@ -17,9 +17,9 @@ Last audited: 2026-12-27 UTC. This is an evidence log, not a final results repor
 
 The source artifact is immutable. All new staged training artifacts contain a source-integrity manifest whose six recorded source-file hashes match the original source artifact. Their `source_integrity.json` field `seed=42` is the **dataset sampling seed**, not the model seed.
 
-## Missing seed/architecture replications
+## Later duplicate attempts (not the primary artifacts)
 
-All five completed artifacts below were downloaded. For each:
+These five artifacts were created by PR-synchronization-triggered reruns. They are preserved and audited, but the earliest successful complete attempts in the duplicate-attempt table below are the primary artifacts. All five completed artifacts below were downloaded. For each:
 1. The ZIP SHA-256 matched GitHub's artifact digest.
 2. Every non-manifest entry in `SHA256SUMS` matched the extracted file bytes.
 3. The source-integrity manifest hashes matched the immutable source artifact.
