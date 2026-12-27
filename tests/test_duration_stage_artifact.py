@@ -47,7 +47,7 @@ def _bundle(root: Path, *, overlap: bool = False, mismatch_jsonl: bool = False):
             names = ["unexpected"] + names[1:]
         with gzip.open(data / filename, "wt", encoding="utf-8") as stream:
             for name in names:
-                stream.write(json.dumps({"program_name": name}) + "\\n")
+                stream.write(json.dumps({"program_name": name}) + "\n")
 
 
 def test_valid_bundle(tmp_path):
@@ -83,6 +83,6 @@ def test_rejects_train_validation_overlap(tmp_path):
     _bundle(tmp_path)
     path = tmp_path / "runs/matched_seed42_5000_1000/audit/train_programs.csv"
     with path.open("a") as stream:
-        stream.write("t0\\n")
+        stream.write("t0\n")
     with pytest.raises(ValueError, match="cardinality|overlap"):
         verify(tmp_path)
