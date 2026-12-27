@@ -39,12 +39,14 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: looperset-matched-comparison-run-52015137615
-          run-id: ${{ env.SOURCE_RUN_ID }}
+          run-id: ${{ inputs.source_run_id || '52015137615' }}
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: recovered
       - name: Verify source artifact and split invariants
-        run: python scripts/verify_duration_stage_artifact.py --root recovered --output ${{ env.OUTPUT_DIR }}/source_integrity.json
+        run: |
+          mkdir -p "${OUTPUT_DIR}"
+          python scripts/verify_duration_stage_artifact.py --root recovered --output "${OUTPUT_DIR}/source_integrity.json"
       - name: Train LSTM from epoch 1 (no resumable checkpoint existed)
         shell: bash
         run: |
@@ -68,22 +70,27 @@ jobs:
           python - <<'PY'
           import json, os, re
           from pathlib import Path
-          out=Path(os.environ["OUTPUT_DIR"])
-          p=out / "training.log"
-          text=p.read_text(errors="replace") if p.exists() else ""
-          rows=[]
-          pattern=re.compile(r"Epoch (\\d+)/20: train MAPE ([0-9.]+)  val schedule MAPE ([0-9.]+)  val program MAPE ([0-9.]+)  best program MAPE ([0-9.]+)  time ([0-9.]+)s")
+          out = Path(os.environ["OUTPUT_DIR"])
+          p = out / "training.log"
+          text = p.read_text(errors="replace") if p.exists() else ""
+          rows = []
+          pattern = re.compile(r"Epoch (\d+)/20: train MAPE ([0-9.]+)  val schedule MAPE ([0-9.]+)  val program MAPE ([0-9.]+)  best program MAPE ([0-9.]+)  time ([0-9.]+)s")
           for m in pattern.finditer(text):
-              rows.append({"epoch":int(m.group(1)),"train_schedule_mape":float(m.group(2)),"valid_schedule_mape":float(m.group(3)),"valid_program_mape":float(m.group(4)),"best_valid_program_mape":float(m.group(5)),"seconds":float(m.group(6))})
-          Path("${OUTPUT_DIR}/history.json").write_text(json.dumps(rows,indent=2)+"\\n")
-          if not rows: raise SystemExit("No complete LSTM epoch records were parsed")
+              rows.append({"epoch": int(m.group(1)), "train_schedule_mape": float(m.group(2)), "valid_schedule_mape": float(m.group(3)), "valid_program_mape": float(m.group(4)), "best_valid_program_mape": float(m.group(5)), "seconds": float(m.group(6))})
+          (out / "history.json").write_text(json.dumps(rows, indent=2) + chr(10))
+          if not rows:
+              raise SystemExit("No complete LSTM epoch records were parsed")
           print(f"Parsed {len(rows)} completed epoch records")
           PY
-      - name: Verify output contains complete tuning history and checkpoint
+      - name: Verify output contains tuning history and a checkpoint
         if: success()
         run: |
           test -s "${OUTPUT_DIR}/history.json"
           find "${OUTPUT_DIR}/checkpoint" -maxdepth 1 -type f -name "*.pt" | grep -q .
+      - name: Record output checksums
+        if: always()
+        run: |
+          find "${OUTPUT_DIR}" -type f -print0 | sort -z | xargs -0 sha256sum > "${OUTPUT_DIR}/SHA256SUMS"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
