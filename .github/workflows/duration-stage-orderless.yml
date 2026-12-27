@@ -1,0 +1,81 @@
+name: Duration stage - Orderless Transformer (seed 42)
+on:
+  push:
+    branches: ["fix/staged-duration-training"]
+    paths: ["duration-trigger-orderless.txt"]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Original run containing immutable common datasets
+        required: true
+        default: "52015137615"
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: duration-orderless-seed42
+  cancel-in-progress: false
+jobs:
+  train-orderless:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '52015137615' }}
+      DATA_ROOT: recovered/data/processed
+      OUTPUT_DIR: results/orderless_seed42_5000_20epochs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e . huggingface_hub pytest
+      - name: Download immutable source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: looperset-matched-comparison-run-52015137615
+          run-id: ${{ env.SOURCE_RUN_ID }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: recovered
+      - name: Verify source artifact and split invariants
+        run: python scripts/verify_duration_stage_artifact.py --root recovered --output ${{ env.OUTPUT_DIR }}/source_integrity.json
+      - name: Train Orderless Transformer for 20 epochs using tuning data only
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${OUTPUT_DIR}"
+          python -m looper_cost_model.transformer.train \
+            --train "${DATA_ROOT}/looperset_train_common_seed42.jsonl.gz" \
+            --valid "${DATA_ROOT}/looperset_validation_tune_common_seed42.jsonl.gz" \
+            --output "${OUTPUT_DIR}/model" \
+            --epochs 20 --batch-size 256 --seed 42 --device cpu --no-positional-encoding \
+            2>&1 | tee "${OUTPUT_DIR}/training.log"
+      - name: Verify history and checkpoint
+        if: success()
+        run: |
+          test -s "${OUTPUT_DIR}/model/history.json"
+          test -s "${OUTPUT_DIR}/model/best_transformer.pt"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          history=json.loads((Path(os.environ["OUTPUT_DIR"])/"model/history.json").read_text())
+          epochs=[row["epoch"] for row in history]
+          if epochs != list(range(1,21)):
+              raise SystemExit(f"Expected 20 complete epochs, got {epochs}")
+          PY
+      - name: Record artifact checksums
+        if: always()
+        run: |
+          find "${OUTPUT_DIR}" -type f ! -name "SHA256SUMS" -print0 | sort -z | xargs -0 sha256sum > "${OUTPUT_DIR}/SHA256SUMS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duration-orderless-seed42-5000-20epochs
+          path: ${{ env.OUTPUT_DIR }}
+          if-no-files-found: error
+          retention-days: 30

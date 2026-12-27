@@ -1,0 +1,30 @@
+name: Reusable common-data validation for staged duration runs
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Original immutable common-data artifact run ID
+        required: true
+        default: "52015137615"
+permissions:
+  actions: read
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: looperset-matched-comparison-run-52015137615
+          run-id: ${{ inputs.source_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: recovered
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify immutable source bundle
+        run: |
+          python scripts/verify_duration_stage_artifact.py --root recovered --output recovered/source_integrity.json

@@ -1,0 +1,57 @@
+{
+  "audit_date": "2026-12-27",
+  "source_run_id": 52015137615,
+  "source_artifact_id": 17950658034,
+  "protocol": {
+    "dataset_revision": "d97fc54",
+    "split_seed": 314159,
+    "model_seed": 42,
+    "train_programs": 5000,
+    "tuning_programs": 500,
+    "held_out_test_programs": 500,
+    "device": "cpu",
+    "epochs": 20,
+    "checkpoint_selection": "minimum program-weighted tuning MAPE",
+    "held_out_evaluation_in_staged_runs": false
+  },
+  "artifacts": [
+    {
+      "architecture": "recursive_lstm",
+      "run_id": 52052971903,
+      "artifact_id": 17959454596,
+      "size_bytes": 8670901,
+      "archive_sha256": "dffe2f844d85dd33337e8dcf3d9605c03d642d8e4b5e1f60da868041d8bebb14",
+      "files": {
+        "checkpoint/best_model_matched_lstm_seed42_duration20.pt": "4e7d5297fa7c342356fe4a13f8849e217b200c04764a6b424d4d7a6aa4ed63d7",
+        "history.json": "02e5003999a796b3a21dce45d1ebb520f60497f9f64d7f652e2de7dbeab5c52d",
+        "logs/matched_lstm_seed42_duration20.log": "ffa5ed7c1961a14e090a667b79598bf5e6d44323edb433c21a715789752a4bbb",
+        "source_integrity.json": "03b2c170333091209b32af43f18d9f4184435525cbb20b43483ec9455f07fefc",
+        "training.log": "bce0fcb8e397c052346e4358602a677fc41eea17073ca2924a6ace9ad24b95e6"
+      },
+      "original_embedded_manifest": "self-entry is SHA256(empty), invalid; all five non-manifest entries independently match",
+      "best_epoch": 18,
+      "best_program_weighted_tuning_mape": 68.6972
+    },
+    {
+      "architecture": "orderless_transformer",
+      "run_id": 52052974942,
+      "artifact_id": 17957186814,
+      "size_bytes": 1724673,
+      "archive_sha256": "5b6e9071bc822915ed190e5b02440a6e201b2cf7a0e287ff0184bb6487a4b708",
+      "files": {
+        "model/best_transformer.pt": "ba62edfa17107d7fee9f0eb61364229e639df4bb4652754c9083dc67ce59c4a8",
+        "model/history.json": "fc3acaf41413a92c12e26aeaf1cf3c5f14b3d717b55f3ee46a3020848548dc0f",
+        "source_integrity.json": "03b2c170333091209b32af43f18d9f4184435525cbb20b43483ec9455f07fefc",
+        "training.log": "fdd30fe05457bd22c7091b8b0bee5043c725b703328bb32334570e7e842b93b8"
+      },
+      "original_embedded_manifest": "self-entry is SHA256(empty), invalid; all four non-manifest entries independently match",
+      "best_epoch": 20,
+      "best_program_weighted_tuning_mape": 45.98320538314272
+    }
+  ],
+  "limitations": [
+    "Original Ordered Transformer held-out test evaluation occurred before duration policy selection; disclose and do not use for epoch selection.",
+    "Only seed 42 has a complete 20-epoch three-architecture comparison; this does not establish cross-seed robustness.",
+    "No held-out test metrics are included or used for epoch selection."
+  ]
+}

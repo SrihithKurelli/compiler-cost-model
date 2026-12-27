@@ -380,6 +380,49 @@ and the XGBoost feature representation.
 GitHub Actions runs the repository's configured checks on pushes to the development
 branches and on pull requests to `main`.
 
+
+### Training-duration study (seed 42)
+
+A staged 20-epoch duration study was run on the same immutable LOOPerSet
+program partition for the Ordered Transformer, Recursive LSTM, and Orderless
+Transformer. The source revision is `d97fc54`; the program split uses seed
+`314159` (5,000 training, 500 tuning, and 500 held-out programs), and model
+seed `42`. Training ran on CPU. Checkpoints were selected using the minimum
+program-weighted tuning MAPE only. The staged LSTM and Orderless workflows did
+not evaluate the held-out test partition.
+
+| Architecture | Best tuning epoch | Best tuning program MAPE |
+| --- | ---: | ---: |
+| Ordered Transformer | 20 | 44.7347% |
+| Recursive LSTM | 18 | 68.6972% |
+| Orderless Transformer | 20 | 45.9832% |
+
+All three models improved beyond epoch 5 on this particular tuning partition.
+This is evidence that a five-epoch budget was insufficient for these
+configurations and this split; it is not evidence of convergence, a universal
+optimal epoch budget, or cross-seed robustness. The Transformer variants were
+still improving at epoch 20. Only model seed 42 has a complete 20-epoch
+three-architecture comparison; a confirmatory seed study was not performed.
+
+**Evaluation protocol deviation:** the original monolithic run evaluated the
+Ordered Transformer on the held-out test partition before the duration policy
+was fixed and before the other architectures completed. That test result is
+not used for epoch/checkpoint selection and should not be interpreted as an
+independent final duration evaluation. The staged LSTM and Orderless jobs
+used training and tuning data only. No held-out test results are reported for
+this duration study.
+
+The original staged archives contain an invalid self-entry in their embedded
+`SHA256SUMS` files (the recorded value is SHA-256 of an empty file). The
+archive ZIP digests and all non-manifest payload hashes were independently
+verified and recorded in
+[`reports/duration_stage_artifact_integrity_2026-12-27.json`](reports/duration_stage_artifact_integrity_2026-12-27.json).
+Do not treat the embedded manifest self-entry as valid.
+
+Artifacts: [original partial run #52015137615](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52015137615),
+[staged LSTM run #52052971903](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52052971903),
+and [staged Orderless run #52052974942](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52052974942).
+
 ## Citation
 
 If you use this cost model, please cite the LOOPer paper and the LOOPerSet dataset:
