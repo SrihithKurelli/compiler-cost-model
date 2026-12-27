@@ -1,0 +1,108 @@
+name: Duration stage - Recursive LSTM (seed 15)
+on:
+  push:
+    branches: ["fix/staged-duration-training"]
+    paths: ["duration-trigger-lstm-seed15.txt"]
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Original run containing immutable common datasets
+        required: true
+        default: "52015137615"
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: duration-lstm-seed15
+  cancel-in-progress: false
+jobs:
+  train-lstm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      SOURCE_RUN_ID: ${{ inputs.source_run_id || '52015137615' }}
+      DATA_ROOT: recovered/data/processed
+      OUTPUT_DIR: results/lstm_seed15_5000_20epochs
+      WORK_DIR: work/lstm_seed15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e . huggingface_hub pytest
+      - name: Download immutable source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: looperset-matched-comparison-run-52015137615
+          run-id: ${{ inputs.source_run_id || '52015137615' }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: recovered
+      - name: Verify source artifact and split invariants
+        run: |
+          mkdir -p "${OUTPUT_DIR}"
+          python scripts/verify_duration_stage_artifact.py --root recovered --output "${OUTPUT_DIR}/source_integrity.json"
+      - name: Train LSTM from epoch 1 (no resumable checkpoint existed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "${OUTPUT_DIR}" "${WORK_DIR}"
+          python -m looper_cost_model.train \
+            experiment.name=matched_lstm_seed15_duration20 \
+            experiment.base_path="${WORK_DIR}" \
+            data.train_file="${DATA_ROOT}/looperset_train_common_seed42.jsonl.gz" \
+            data.valid_file="${DATA_ROOT}/looperset_validation_tune_common_seed42.jsonl.gz" \
+            data.batch_size=256 data.nb_workers=4 data.min_functions_per_footprint=0 \
+            training.device=cpu training.max_epochs=20 training.seed=15 \
+            training.lr=0.00004 training.weight_decay=0.015 \
+            2>&1 | tee "${OUTPUT_DIR}/training.log"
+      - name: Preserve checkpoint, logs, and explicit epoch history
+        if: always()
+        run: |
+          mkdir -p "${OUTPUT_DIR}/checkpoint" "${OUTPUT_DIR}/logs"
+          if [ -d "${WORK_DIR}/weights" ]; then cp -a "${WORK_DIR}/weights/." "${OUTPUT_DIR}/checkpoint/"; fi
+          if [ -d "${WORK_DIR}/logs" ]; then cp -a "${WORK_DIR}/logs/." "${OUTPUT_DIR}/logs/"; fi
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          out = Path(os.environ["OUTPUT_DIR"])
+          p = out / "training.log"
+          text = p.read_text(errors="replace") if p.exists() else ""
+          rows = []
+          pattern = re.compile(r"Epoch (\d+)/20: train MAPE ([0-9.]+)  val schedule MAPE ([0-9.]+)  val program MAPE ([0-9.]+)  best program MAPE ([0-9.]+)  time ([0-9.]+)s")
+          for m in pattern.finditer(text):
+              rows.append({"epoch": int(m.group(1)), "train_schedule_mape": float(m.group(2)), "valid_schedule_mape": float(m.group(3)), "valid_program_mape": float(m.group(4)), "best_valid_program_mape": float(m.group(5)), "seconds": float(m.group(6))})
+          (out / "history.json").write_text(json.dumps(rows, indent=2) + chr(10))
+          if not rows:
+              raise SystemExit("No complete LSTM epoch records were parsed")
+          print(f"Parsed {len(rows)} completed epoch records")
+          PY
+      - name: Verify output contains tuning history and a checkpoint
+        if: success()
+        run: |
+          test -s "${OUTPUT_DIR}/history.json"
+          find "${OUTPUT_DIR}/checkpoint" -maxdepth 1 -type f -name "*.pt" | grep -q .
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          history=json.loads((Path(os.environ["OUTPUT_DIR"])/"history.json").read_text())
+          epochs=[row["epoch"] for row in history]
+          if epochs != list(range(1,21)):
+              raise SystemExit(f"Expected 20 complete epochs, got {epochs}")
+          PY
+      - name: Record output checksums
+        if: always()
+        run: |
+          find "${OUTPUT_DIR}" -type f ! -name "SHA256SUMS" -print0 | sort -z | xargs -0 sha256sum > "${OUTPUT_DIR}/SHA256SUMS"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: duration-lstm-seed15-5000-20epochs
+          path: ${{ env.OUTPUT_DIR }}
+          if-no-files-found: error
+          retention-days: 30
