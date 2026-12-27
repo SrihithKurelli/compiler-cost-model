@@ -70,7 +70,8 @@ def run(cfg, max_programs=None):
     )
     if not cfg.eval.weights_path:
         raise ValueError("eval.weights_path must point at a trained checkpoint.")
-    model.load_state_dict(torch.load(cfg.eval.weights_path, map_location=device))
+    state_dict = torch.load(cfg.eval.weights_path, map_location=device, weights_only=True)
+    model.load_state_dict(state_dict, strict=True)
     model = model.to(device)
 
     for i, program in enumerate(stream_jsonl_gz(cfg.data.valid_file)):
