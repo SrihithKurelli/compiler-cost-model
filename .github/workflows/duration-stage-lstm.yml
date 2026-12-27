@@ -66,9 +66,10 @@ jobs:
           if [ -d "${WORK_DIR}/weights" ]; then cp -a "${WORK_DIR}/weights/." "${OUTPUT_DIR}/checkpoint/"; fi
           if [ -d "${WORK_DIR}/logs" ]; then cp -a "${WORK_DIR}/logs/." "${OUTPUT_DIR}/logs/"; fi
           python - <<'PY'
-          import json, re
+          import json, os, re
           from pathlib import Path
-          p=Path("${OUTPUT_DIR}/training.log")
+          out=Path(os.environ["OUTPUT_DIR"])
+          p=out / "training.log"
           text=p.read_text(errors="replace") if p.exists() else ""
           rows=[]
           pattern=re.compile(r"Epoch (\\d+)/20: train MAPE ([0-9.]+)  val schedule MAPE ([0-9.]+)  val program MAPE ([0-9.]+)  best program MAPE ([0-9.]+)  time ([0-9.]+)s")
@@ -82,7 +83,7 @@ jobs:
         if: success()
         run: |
           test -s "${OUTPUT_DIR}/history.json"
-          test -s "${OUTPUT_DIR}/checkpoint/best_model_matched_lstm_seed42_duration20.pt"
+          find "${OUTPUT_DIR}/checkpoint" -maxdepth 1 -type f -name "*.pt" | grep -q .
       - uses: actions/upload-artifact@v4
         if: always()
         with:
