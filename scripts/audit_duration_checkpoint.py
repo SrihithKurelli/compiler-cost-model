@@ -158,6 +158,13 @@ def audit_checkpoint(artifact_dir, history_path, checkpoint_path, source_integri
         raise ValueError(f"Unsupported architecture: {architecture}")
 
     source = _audit_source_integrity(source_integrity_path)
+    embedded_source_path = artifact_dir / "source_integrity.json"
+    if embedded_source_path.is_file():
+        embedded_source = json.loads(embedded_source_path.read_text(encoding="utf-8"))
+        if embedded_source.get("sha256") != source.get("sha256"):
+            raise ValueError("Artifact source hashes do not match the immutable source artifact")
+        if embedded_source.get("decompressed_lines") != source.get("decompressed_lines"):
+            raise ValueError("Artifact source split counts do not match the immutable source artifact")
     checksums = _audit_internal_checksums(artifact_dir)
     return {
         "architecture": architecture,
