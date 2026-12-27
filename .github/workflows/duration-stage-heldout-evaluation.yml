@@ -1,0 +1,164 @@
+name: Evaluate frozen 20-epoch duration models
+
+on:
+  push:
+    branches: ["experiment/three-seed-duration-20"]
+    paths: ["duration-heldout-evaluation-trigger.txt"]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: duration-heldout-evaluation
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    name: Audit checkpoints and compare four models on fixed holdout
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      SOURCE_RUN_ID: "52015137615"
+      XGBOOST_RUN_ID: "52131160973"
+      ARTIFACT_ROOT: artifacts
+      OUTPUT_DIR: results/duration_comparison
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install pinned CPU evaluation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch==2.16.0+cpu --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -e .
+          python -m pip install numpy==2.4.6 pandas==3.1.2 scipy==1.17.1 scikit-learn==1.9.1 xgboost==3.2.0
+          mkdir -p "${OUTPUT_DIR}"
+          python -m pip freeze > "${OUTPUT_DIR}/environment.txt"
+          python -c "import torch; assert torch.__version__ == '2.16.0+cpu', torch.__version__"
+
+      - name: Download immutable common-data source
+        uses: actions/download-artifact@v4
+        with:
+          name: looperset-matched-comparison-run-52015137615
+          run-id: ${{ env.SOURCE_RUN_ID }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/source
+
+      - name: Download seed-42 LSTM checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-lstm-seed42-5000-20epochs
+          run-id: "52052971903"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/lstm-seed42
+
+      - name: Download seed-42 Orderless Transformer checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-orderless-seed42-5000-20epochs
+          run-id: "52052974942"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/orderless-seed42
+
+      - name: Download primary seed-2026 LSTM checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-lstm-seed2026-5000-20epochs
+          run-id: "52095535380"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/lstm-seed2026
+
+      - name: Download primary seed-15 Ordered Transformer checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-ordered-seed15-5000-20epochs
+          run-id: "52095779155"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/ordered-seed15
+
+      - name: Download primary seed-2026 Ordered Transformer checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-ordered-seed2026-5000-20epochs
+          run-id: "52095770206"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/ordered-seed2026
+
+      - name: Download primary seed-15 Orderless Transformer checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-orderless-seed15-5000-20epochs
+          run-id: "52095549930"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/orderless-seed15
+
+      - name: Download primary seed-2026 Orderless Transformer checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-orderless-seed2026-5000-20epochs
+          run-id: "52095539748"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/orderless-seed2026
+
+      - name: Download seed-15 LSTM checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: duration-lstm-seed15-5000-20epochs
+          run-id: "52095786361"
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/lstm-seed15
+
+      - name: Download final matched XGBoost artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xgboost-matched-5000-final-seeds-42-2026-15
+          run-id: ${{ env.XGBOOST_RUN_ID }}
+          repository: ${{ github.repository }}
+          github-token: ${{ github.token }}
+          path: ${{ env.ARTIFACT_ROOT }}/xgboost-final
+
+      - name: Verify immutable data source
+        run: |
+          python scripts/verify_duration_stage_artifact.py \
+            --root "${ARTIFACT_ROOT}/source" \
+            --output "${OUTPUT_DIR}/source_integrity.json"
+
+      - name: Audit frozen checkpoints, evaluate, and compare models
+        run: |
+          python scripts/run_duration_evaluation.py \
+            --artifact-root "${ARTIFACT_ROOT}" \
+            --data-root "${ARTIFACT_ROOT}/source/data/processed" \
+            --source-integrity "${OUTPUT_DIR}/source_integrity.json" \
+            --xgboost-artifact-root "${ARTIFACT_ROOT}/xgboost-final" \
+            --output "${OUTPUT_DIR}" \
+            --bootstrap-resamples 2000
+
+      - name: Record evaluation artifact checksums
+        if: always()
+        run: |
+          if [ -d "${OUTPUT_DIR}" ]; then
+            find "${OUTPUT_DIR}" -type f ! -name "SHA256SUMS" -print0 | sort -z | xargs -0 sha256sum > "${OUTPUT_DIR}/SHA256SUMS"
+          fi
+
+      - name: Upload final held-out evaluation and paired analysis
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duration-heldout-comparison-3-seeds-4-models
+          path: ${{ env.OUTPUT_DIR }}
+          if-no-files-found: warn
+          retention-days: 30
