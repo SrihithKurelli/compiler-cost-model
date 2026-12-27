@@ -8,7 +8,7 @@ import pytest
 from scripts.verify_duration_stage_artifact import verify
 
 
-def _bundle(root: Path, *, overlap: bool = False):
+def _bundle(root: Path, *, overlap: bool = False, mismatch_jsonl: bool = False):
     base = root / "runs/matched_seed42_5000_1000"
     audit = base / "audit"
     data = root / "data/processed"
@@ -23,12 +23,13 @@ def _bundle(root: Path, *, overlap: bool = False):
         "device": "cpu",
         "epochs_per_model": 20,
     }))
+    train_names = [f"train{i}" for i in range(5000)]
     tune = [f"t{i}" for i in range(500)]
     test = ([f"t{i}" for i in range(500)] if overlap else [f"x{i}" for i in range(500)])
     with (audit / "train_programs.csv").open("w", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(["program_name"])
-        writer.writerows([[f"train{i}"] for i in range(5000)])
+        writer.writerows([[name] for name in train_names])
     (data / "validation_split_seed314159.json").write_text(json.dumps({
         "input_programs": 1000,
         "tuning_programs": 500,
@@ -36,13 +37,17 @@ def _bundle(root: Path, *, overlap: bool = False):
         "tuning_program_names": tune,
         "heldout_test_program_names": test,
     }))
-    for name in (
-        "looperset_train_common_seed42.jsonl.gz",
-        "looperset_validation_tune_common_seed42.jsonl.gz",
-        "looperset_validation_test_common_seed42.jsonl.gz",
-    ):
-        with gzip.open(data / name, "wt", encoding="utf-8") as stream:
-            stream.write("{}\n")
+    datasets = (
+        ("looperset_train_common_seed42.jsonl.gz", train_names),
+        ("looperset_validation_tune_common_seed42.jsonl.gz", tune),
+        ("looperset_validation_test_common_seed42.jsonl.gz", test),
+    )
+    for filename, names in datasets:
+        if mismatch_jsonl and filename.startswith("looperset_validation_tune"):
+            names = ["unexpected"] + names[1:]
+        with gzip.open(data / filename, "wt", encoding="utf-8") as stream:
+            for name in names:
+                stream.write(json.dumps({"program_name": name}) + "\\n")
 
 
 def test_valid_bundle(tmp_path):
@@ -55,6 +60,12 @@ def test_valid_bundle(tmp_path):
 def test_rejects_overlapping_programs(tmp_path):
     _bundle(tmp_path, overlap=True)
     with pytest.raises(ValueError, match="overlap"):
+        verify(tmp_path)
+
+
+def test_rejects_jsonl_identity_mismatch(tmp_path):
+    _bundle(tmp_path, mismatch_jsonl=True)
+    with pytest.raises(ValueError, match="identities"):
         verify(tmp_path)
 
 
@@ -72,6 +83,6 @@ def test_rejects_train_validation_overlap(tmp_path):
     _bundle(tmp_path)
     path = tmp_path / "runs/matched_seed42_5000_1000/audit/train_programs.csv"
     with path.open("a") as stream:
-        stream.write("t0\n")
+        stream.write("t0\\n")
     with pytest.raises(ValueError, match="cardinality|overlap"):
         verify(tmp_path)
