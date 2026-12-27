@@ -251,14 +251,29 @@ def train_one_seed(X_train, train_frame, X_tune, tune_frame, X_test, test_frame,
         "nthread": 4,
         "disable_default_eval_metric": 1,
     }
+    evals_result = {}
     booster = xgb.train(
         params, dtrain, num_boost_round=rounds,
         evals=[(dtune, "tuning")],
         custom_metric=program_weighted_mape,
         maximize=False, early_stopping_rounds=patience,
+        evals_result=evals_result,
         verbose_eval=25,
     )
     best_iteration = int(booster.best_iteration)
+    tuning_curve = evals_result.get("tuning", {}).get("program_mape", [])
+    if not tuning_curve:
+        raise RuntimeError("XGBoost did not return the tuning program-MAPE history")
+    (output_dir / "tuning_history.json").write_text(json.dumps({
+        "selection_split": "tuning",
+        "selection_metric": "program_weighted_mape",
+        "rounds_requested": int(rounds),
+        "early_stopping_patience": int(patience),
+        "best_iteration": best_iteration,
+        "best_tuning_program_weighted_mape": float(booster.best_score),
+        "round_cap_reached": best_iteration >= rounds - 1,
+        "program_mape_by_iteration": [float(value) for value in tuning_curve],
+    }, indent=2))
     prediction_log = booster.predict(dtest, iteration_range=(0, best_iteration + 1))
     predictions = np.exp(np.clip(prediction_log, -20, 20))
     result = test_frame.copy()
@@ -275,6 +290,12 @@ def train_one_seed(X_train, train_frame, X_tune, tune_frame, X_test, test_frame,
         "seed": int(seed),
         "best_iteration": best_iteration,
         "best_tuning_program_weighted_mape": float(booster.best_score),
+        "max_rounds": int(rounds),
+        "early_stopping_patience": int(patience),
+        "round_cap_reached": bool(best_iteration >= rounds - 1),
+        "early_stopping_triggered": bool(best_iteration < rounds - 1),
+        "checkpoint_selection_split": "tuning",
+        "checkpoint_selection_metric": "program_weighted_mape",
         "feature_count": len(FEATURE_NAMES),
         "training_programs": int(train_frame["program_name"].nunique()),
         "tuning_programs": int(tune_frame["program_name"].nunique()),
@@ -329,6 +350,9 @@ def main():
         "dataset_protocol": "Pinned LOOPerSet v2.1; common LSTM/Transformer-compatible schedules; program-disjoint tune/test",
         "feature_design": "Order-agnostic handcrafted aggregates; no execution-time or target-derived input features",
         "seeds": [int(seed) for seed in args.seeds],
+        "max_rounds": int(args.rounds),
+        "early_stopping_patience": int(args.patience),
+        "heldout_test_used_for_selection": False,
         "results": reports,
     }, indent=2))
 
