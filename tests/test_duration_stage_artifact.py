@@ -21,6 +21,7 @@ def _bundle(root: Path, *, overlap: bool = False):
         "seed": 42,
         "dataset_sampling_seed": 42,
         "device": "cpu",
+        "epochs_per_model": 20,
     }))
     tune = [f"t{i}" for i in range(500)]
     test = ([f"t{i}" for i in range(500)] if overlap else [f"x{i}" for i in range(500)])
