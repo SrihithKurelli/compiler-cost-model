@@ -40,11 +40,36 @@ def verify(root: Path) -> dict:
     if training & tuning or training & heldout or tuning & heldout:
         raise ValueError("Train/tuning/test program identities overlap")
     decompressed_lines = {}
-    for path in (train, tune, test):
+    expected_names = {
+        train: training,
+        tune: tuning,
+        test: heldout,
+    }
+    for path, expected in expected_names.items():
+        observed = set()
+        count = 0
         with gzip.open(path, "rt", encoding="utf-8") as stream:
-            count = sum(1 for _ in stream)  # read to EOF so gzip CRC/truncation is checked
-        if count == 0:
-            raise ValueError(f"Common dataset is empty: {path}")
+            for line_number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    raise ValueError(f"Blank JSONL record in {path} at line {line_number}")
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid JSONL in {path} at line {line_number}") from exc
+                name = record.get("program_name")
+                if not isinstance(name, str) or not name:
+                    raise ValueError(f"Missing program_name in {path} at line {line_number}")
+                if name in observed:
+                    raise ValueError(f"Duplicate program_name {name} in {path}")
+                observed.add(name)
+                count += 1
+        if observed != expected:
+            missing = sorted(expected - observed)[:5]
+            unexpected = sorted(observed - expected)[:5]
+            raise ValueError(
+                f"Program identities in {path.name} do not match split metadata "
+                f"(missing={missing}, unexpected={unexpected})"
+            )
         decompressed_lines[path.name] = count
     hashes = {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in (metadata_path, split_path, train_programs_path, train, tune, test)}
     return {"dataset_revision": "d97fc54", "train_candidates": 5000, "tuning_programs": 500, "test_programs": 500, "seed": 42, "device": "cpu", "decompressed_lines": decompressed_lines, "sha256": hashes}
