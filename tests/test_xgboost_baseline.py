@@ -163,8 +163,9 @@ def test_early_stopping_receives_tuning_data_only(monkeypatch, tmp_path):
             Path(path).write_text("dummy model")
 
     def fake_train(params, dtrain, num_boost_round, evals, custom_metric,
-                   maximize, early_stopping_rounds, verbose_eval):
+                   maximize, early_stopping_rounds, evals_result, verbose_eval):
         captured["eval_names"] = [name for _, name in evals]
+        evals_result["tuning"] = {"program_mape": [20.0, 15.0, 12.5]}
         return DummyBooster()
 
     monkeypatch.setattr(baseline.xgb, "train", fake_train)
@@ -180,7 +181,11 @@ def test_early_stopping_receives_tuning_data_only(monkeypatch, tmp_path):
     )
     assert captured["eval_names"] == ["tuning"]
     assert report["best_iteration"] == 2
+    assert report["round_cap_reached"] is False
     assert (tmp_path / "seed15" / "xgboost_model.json").is_file()
+    tuning_history = json.loads((tmp_path / "seed15" / "tuning_history.json").read_text())
+    assert tuning_history["selection_split"] == "tuning"
+    assert tuning_history["program_mape_by_iteration"] == [20.0, 15.0, 12.5]
 
 
 import pytest
