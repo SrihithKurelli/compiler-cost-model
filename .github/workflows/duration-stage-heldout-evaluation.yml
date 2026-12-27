@@ -131,6 +131,11 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ env.ARTIFACT_ROOT }}/xgboost-final
 
+      - name: Smoke-test search interface with a real trained LSTM checkpoint
+        run: |
+          python scripts/smoke_search_interface.py \
+            --checkpoint "${ARTIFACT_ROOT}/lstm-seed42/checkpoint/best_model_matched_lstm_seed42_duration20.pt"
+
       - name: Verify immutable data source
         run: |
           python scripts/verify_duration_stage_artifact.py \
