@@ -7,3 +7,4 @@ epochs=20
 train_programs=5000
 tuning_programs=500
 test_programs=500
+trigger_revision=2
