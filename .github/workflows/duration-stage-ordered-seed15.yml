@@ -2,7 +2,7 @@ name: Duration stage - Ordered Transformer (seed 15)
 on:
   push:
     branches: ["experiment/three-seed-duration-20"]
-    paths: ["duration-trigger-ordered-seed15.txt", ".github/workflows/duration-stage-ordered-seed15.yml"]
+    paths: ["duration-trigger-ordered-seed15.txt"]
   workflow_dispatch:
     inputs:
       source_run_id:
