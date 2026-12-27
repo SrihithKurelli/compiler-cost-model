@@ -1,0 +1,48 @@
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from scripts.verify_duration_stage_artifact import verify
+
+def _bundle(root: Path, *, overlap: bool = False):
+    base = root / "runs/matched_seed42_5000_1000"
+    data = root / "data/processed"
+    base.mkdir(parents=True)
+    data.mkdir(parents=True)
+    (base / "experiment_metadata.json").write_text(json.dumps({
+        "dataset_revision": "d97fc54", "candidate_training_programs": 5000,
+        "seed": 42, "dataset_sampling_seed": 42, "device": "cpu"
+    }))
+    tune = [f"t{i}" for i in range(500)]
+    test = ([f"t{i}" for i in range(500)] if overlap else [f"x{i}" for i in range(500)])
+    (data / "validation_split_seed314159.json").write_text(json.dumps({
+        "input_programs": 1000, "tuning_programs": 500, "heldout_test_programs": 500,
+        "tuning_program_names": tune, "heldout_test_program_names": test
+    }))
+    for name in ("looperset_train_common_seed42.jsonl.gz",
+                 "looperset_validation_tune_common_seed42.jsonl.gz",
+                 "looperset_validation_test_common_seed42.jsonl.gz"):
+        with gzip.open(data / name, "wt", encoding="utf-8") as f:
+            f.write("{}\n")
+
+def test_valid_bundle(tmp_path):
+    _bundle(tmp_path)
+    result = verify(tmp_path)
+    assert result["train_candidates"] == 5000
+    assert result["tuning_programs"] == result["test_programs"] == 500
+
+def test_rejects_overlapping_programs(tmp_path):
+    _bundle(tmp_path, overlap=True)
+    with pytest.raises(ValueError, match="overlap"):
+        verify(tmp_path)
+
+def test_rejects_wrong_seed(tmp_path):
+    _bundle(tmp_path)
+    path = tmp_path / "runs/matched_seed42_5000_1000/experiment_metadata.json"
+    metadata = json.loads(path.read_text())
+    metadata["seed"] = 15
+    path.write_text(json.dumps(metadata))
+    with pytest.raises(ValueError, match="seed 42"):
+        verify(tmp_path)
