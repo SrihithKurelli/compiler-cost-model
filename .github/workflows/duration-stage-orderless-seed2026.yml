@@ -1,7 +1,7 @@
 name: Duration stage - Orderless Transformer (seed 2026)
 on:
   push:
-    branches: ["fix/staged-duration-training"]
+    branches: ["experiment/three-seed-duration-20"]
     paths: ["duration-trigger-orderless-seed2026.txt"]
   workflow_dispatch:
     inputs:
