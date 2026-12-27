@@ -71,7 +71,7 @@ jobs:
       - name: Record artifact checksums
         if: always()
         run: |
-          find "${OUTPUT_DIR}" -type f -print0 | sort -z | xargs -0 sha256sum > "${OUTPUT_DIR}/SHA256SUMS"
+          find "${OUTPUT_DIR}" -type f ! -name "SHA256SUMS" -print0 | sort -z | xargs -0 sha256sum > "${OUTPUT_DIR}/SHA256SUMS"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
