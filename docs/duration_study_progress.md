@@ -45,7 +45,7 @@ GitHub artifact ZIP digests:
 
 ### LSTM seed 15 infrastructure retry
 
-Original attempt `52095786361` was terminated with exit code 143 while preparing validation data. The accepted failed-job retry is job `161189188389` in run `52095786361`. At the last check, source download and split verification had succeeded and the LSTM training step was still in progress. The job log endpoint returned `BlobNotFound`; no completion is claimed.
+Run `52095786361` is on attempt 4 after three failed attempts. Attempt 1 job `161088558927` and attempt 2 job `161165713760` failed; their log blobs were not retrievable for a conclusive root-cause diagnosis. Attempt 3 job `161189188389` completed the source download and split verification, then the runner received a shutdown signal (exit code 143) during tuning-data preparation; no model epoch had started. A fourth failed-job retry was accepted at 2026-12-27 15:30 UTC and was pending at the last check. The run is not complete and no LSTM seed-15 artifact exists yet.
 
 ## Preserved seed-42 duration results
 
