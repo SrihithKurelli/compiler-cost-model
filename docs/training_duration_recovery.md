@@ -24,7 +24,7 @@ workflow intentionally restarts only LSTM at epoch 1; Ordered Transformer is not
 
 The staged LSTM and Orderless workflows download the original artifact by run ID and
 verify the metadata, gzip readability, 500/500 split sizes, and program-name disjointness
-before training. Each stage has its own hosted CPU job and its own retained artifact.
+before training. The verifier fully reads each gzip stream to EOF (checking CRC/truncation), records SHA-256 checksums, and confirms train/tuning/test program-name disjointness. Each stage has its own hosted CPU job and its own retained artifact.
 Neither stage evaluates held-out test data.
 
 ## Existing Ordered Transformer evidence
