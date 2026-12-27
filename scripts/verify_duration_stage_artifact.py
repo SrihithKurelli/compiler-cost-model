@@ -25,6 +25,8 @@ def verify(root: Path) -> dict:
         raise ValueError("Expected 5,000 training and 1,000 validation candidates")
     if metadata.get("seed") != 42 or metadata.get("dataset_sampling_seed") != 42:
         raise ValueError("Expected sampling/model seed 42")
+    if metadata.get("epochs_per_model") != 20:
+        raise ValueError("Expected exactly 20 epochs per model")
     if metadata.get("device") != "cpu":
         raise ValueError("Expected CPU experiment")
     if split.get("input_programs") != 1000 or split.get("tuning_programs") != 500 or split.get("heldout_test_programs") != 500:
@@ -37,11 +39,15 @@ def verify(root: Path) -> dict:
         raise ValueError("Train/tuning/test program identities have unexpected cardinality")
     if training & tuning or training & heldout or tuning & heldout:
         raise ValueError("Train/tuning/test program identities overlap")
+    decompressed_lines = {}
     for path in (train, tune, test):
         with gzip.open(path, "rt", encoding="utf-8") as stream:
-            stream.readline()
+            count = sum(1 for _ in stream)  # read to EOF so gzip CRC/truncation is checked
+        if count == 0:
+            raise ValueError(f"Common dataset is empty: {path}")
+        decompressed_lines[path.name] = count
     hashes = {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in (metadata_path, split_path, train_programs_path, train, tune, test)}
-    return {"dataset_revision": "d97fc54", "train_candidates": 5000, "tuning_programs": 500, "test_programs": 500, "seed": 42, "device": "cpu", "sha256": hashes}
+    return {"dataset_revision": "d97fc54", "train_candidates": 5000, "tuning_programs": 500, "test_programs": 500, "seed": 42, "device": "cpu", "decompressed_lines": decompressed_lines, "sha256": hashes}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
