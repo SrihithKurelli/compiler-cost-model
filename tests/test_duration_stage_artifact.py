@@ -34,6 +34,7 @@ def _bundle(root: Path, *, overlap: bool = False, mismatch_jsonl: bool = False):
         "input_programs": 1000,
         "tuning_programs": 500,
         "heldout_test_programs": 500,
+        "seed": 314159,
         "tuning_program_names": tune,
         "heldout_test_program_names": test,
     }))
@@ -85,4 +86,14 @@ def test_rejects_train_validation_overlap(tmp_path):
     with path.open("a") as stream:
         stream.write("t0\n")
     with pytest.raises(ValueError, match="cardinality|overlap"):
+        verify(tmp_path)
+
+
+def test_rejects_wrong_split_seed(tmp_path):
+    _bundle(tmp_path)
+    path = tmp_path / "data/processed/validation_split_seed314159.json"
+    split = json.loads(path.read_text())
+    split["seed"] = 42
+    path.write_text(json.dumps(split))
+    with pytest.raises(ValueError, match="split seed 314159"):
         verify(tmp_path)
