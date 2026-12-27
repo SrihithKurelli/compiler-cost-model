@@ -60,6 +60,14 @@ jobs:
         run: |
           test -s "${OUTPUT_DIR}/model/history.json"
           test -s "${OUTPUT_DIR}/model/best_transformer.pt"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          history=json.loads((Path(os.environ["OUTPUT_DIR"])/"model/history.json").read_text())
+          epochs=[row["epoch"] for row in history]
+          if epochs != list(range(1,21)):
+              raise SystemExit(f"Expected 20 complete epochs, got {epochs}")
+          PY
       - name: Record artifact checksums
         if: always()
         run: |
