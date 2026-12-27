@@ -87,3 +87,26 @@ All ten artifacts were downloaded and their external ZIP digests matched GitHub.
 The duplicate scores differ for some same-seed runs even though the training code and data hashes match. The staged workflows install `torch` without an exact version pin and do not record the resolved training-environment versions in each artifact. Therefore exact rerun determinism is not established. This is a reproducibility limitation; do not average duplicate attempts as if they were independent seeds. The primary-artifact rule above is fixed by run chronology, not by metric value.
 
 The duplicate-trigger cause has been corrected: all six duration workflows are now push-marker-only (no `pull_request` trigger), and the Ordered Transformer jobs are named `train-ordered`. This prevents future PR synchronization from queuing another full training attempt. The active LSTM seed-15 retry is unaffected because it was already running from its original workflow revision.
+
+
+## Expanded held-out test exposure audit
+
+A wider artifact-library audit found that the historical 5-epoch pilot already evaluated **all three architectures** (Recursive LSTM, Ordered Transformer, Orderless Transformer) for each model seed (42, 2026, 15) on the same 500-program held-out identity set. The evidence is in:
+
+| Historical pilot | Actions run | Artifact | Model seed | Epochs |
+|---|---:|---:|---:|---:|
+| 5-epoch matched pilot | `51912510052` | `17902625581` | 42 | 5 |
+| 5-epoch matched pilot | `51930887261` | `17916050060` | 2026 | 5 |
+| 5-epoch matched pilot | `51969564854` | `17927242190` | 15 | 5 |
+
+Each artifact contains per-program test predictions and metrics for LSTM, Ordered Transformer, and Orderless Transformer (500 rows per model). All three pilot artifacts have dataset sampling seed 42 and use the same test program-name digest:
+
+`df05a27a83e5a9bbe6682175caac022616fcc40ad412ab1098d8d2aacc176426`
+
+I independently compared the test schedules in the seed-42 pilot artifact (`17902625581`) with the immutable source artifact (`17950658034`). The 500 program identities and all 57,750 schedule identities match exactly; the per-program schedule-identity digest is:
+
+`c00d5f7f7f6ee2402759d28b0f00c1478aa793d7af5a56f8c6050c71b2e7f237`
+
+The source artifact from run `52015137615` additionally contains 20-epoch Ordered Transformer seed-42 test predictions and metrics (MAPE 46.8870%, Spearman 0.5798, nDCG 0.9081, nDCG@5 0.7377, nDCG@1 0.6837, top-1 optimal 9.6%, mean regret 98.4386%, median regret 37.3842%, P90 regret 233.5223%).
+
+**Corrected methodological disclosure:** the fixed 500-program / 57,750-schedule held-out set is not an untouched test for any of the three architectures or any of the three model seeds. It was evaluated in the historical 5-epoch pilot for all nine seed/architecture combinations, and the Ordered Transformer seed-42 evaluation was also performed in the 20-epoch source run. The 20-epoch checkpoints are still selected using tuning data only, and the held-out set is not fed into training or early stopping; however, prior test metrics were generated and exposed. The final 20-epoch results must therefore be described as evaluation on a **previously exposed benchmark holdout**, not as fresh unbiased generalization estimates. Preserve the requested fixed identities for comparability, and recommend a new independent test set before making external generalization claims.
