@@ -306,8 +306,14 @@ def _audit_xgboost(xgb_root, source_integrity, output_root):
         curve_values = np.asarray(curve.get("program_mape_by_iteration", []), dtype=float)
         if not len(curve_values) or not np.isfinite(curve_values).all():
             raise ValueError(f"XGBoost seed {seed} tuning curve is missing or invalid")
-        if int(np.argmin(curve_values)) != int(summary["best_iteration"]):
-            raise ValueError(f"XGBoost seed {seed} selected iteration does not match tuning curve")
+        selected_iteration = int(summary["best_iteration"])
+        if selected_iteration < 0 or selected_iteration >= len(curve_values):
+            raise ValueError(f"XGBoost seed {seed} selected iteration is outside tuning curve")
+        if not math.isclose(
+            float(curve_values[selected_iteration]), float(np.min(curve_values)),
+            rel_tol=1e-7, abs_tol=1e-6,
+        ):
+            raise ValueError(f"XGBoost seed {seed} selected iteration is not a tuning-curve minimum")
         if not math.isclose(
             float(summary["best_tuning_program_weighted_mape"]),
             float(curve["best_tuning_program_weighted_mape"]),
