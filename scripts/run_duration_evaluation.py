@@ -96,6 +96,20 @@ def _summary_from_program_metrics(path, n_bootstrap=2000, seed=314159):
             float(np.quantile(means, 0.025)),
             float(np.quantile(means, 0.975)),
         ]
+    regret = values["Regret (%)"]
+    regret = regret[np.isfinite(regret)]
+    if len(regret):
+        samples = rng.choice(regret, size=(n_bootstrap, len(regret)), replace=True)
+        for label, statistic in (
+            ("Median regret (%)", np.median),
+            ("P90 regret (%)", lambda x: np.quantile(x, 0.90)),
+        ):
+            estimates = np.asarray([statistic(row) for row in samples])
+            intervals[label] = [
+                float(np.quantile(estimates, 0.025)),
+                float(np.quantile(estimates, 0.975)),
+            ]
+        intervals["Mean regret (%)"] = intervals["Regret (%)"]
     return summary, intervals, frame
 
 
@@ -250,6 +264,34 @@ def _audit_xgboost(xgb_root, source_integrity, output_root):
         ]:
             raise ValueError(f"XGBoost {split} split file hash mismatch")
 
+    sums_path = root / "SHA256SUMS"
+    if not sums_path.is_file():
+        raise FileNotFoundError("XGBoost artifact is missing SHA256SUMS")
+    files = [path for path in root.rglob("*") if path.is_file()]
+    checked = 0
+    for line in sums_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        expected_hash, relative = line.split(None, 1)
+        relative_parts = Path(relative.strip().lstrip("*")).parts
+        candidates = ["/".join(relative_parts[index:]) for index in range(len(relative_parts))]
+        matches = [
+            path for path in files
+            if path != sums_path and path.relative_to(root).as_posix() in candidates
+        ]
+        if len(matches) != 1:
+            raise ValueError(f"Cannot resolve XGBoost checksum path: {relative}")
+        from hashlib import sha256
+        digest = sha256(matches[0].read_bytes()).hexdigest()
+        if digest != expected_hash:
+            raise ValueError(f"XGBoost artifact checksum mismatch: {matches[0]}")
+        checked += 1
+    if checked < 10:
+        raise ValueError(f"Too few XGBoost artifact files checksummed: {checked}")
+
+    all_seed_summary = json.loads((root / "all_seed_summary.json").read_text())
+    if all_seed_summary.get("heldout_test_used_for_selection") is not False:
+        raise ValueError("XGBoost held-out test must not be used for model selection")
     results = {}
     for seed in (42, 2026, 15):
         seed_dir = root / f"seed{seed}"
@@ -261,6 +303,11 @@ def _audit_xgboost(xgb_root, source_integrity, output_root):
             raise ValueError(f"XGBoost seed {seed} did not select on tuning only")
         if summary.get("best_iteration") != curve.get("best_iteration"):
             raise ValueError(f"XGBoost seed {seed} history/checkpoint iteration mismatch")
+        curve_values = np.asarray(curve.get("program_mape_by_iteration", []), dtype=float)
+        if not len(curve_values) or not np.isfinite(curve_values).all():
+            raise ValueError(f"XGBoost seed {seed} tuning curve is missing or invalid")
+        if int(np.argmin(curve_values)) != int(summary["best_iteration"]):
+            raise ValueError(f"XGBoost seed {seed} selected iteration does not match tuning curve")
         if not math.isclose(
             float(summary["best_tuning_program_weighted_mape"]),
             float(curve["best_tuning_program_weighted_mape"]),
@@ -272,6 +319,11 @@ def _audit_xgboost(xgb_root, source_integrity, output_root):
         model_path = seed_dir / "xgboost_model.json"
         if not all(path.is_file() and path.stat().st_size for path in (metrics_path, predictions_path, model_path)):
             raise FileNotFoundError(f"Missing XGBoost outputs for seed {seed}")
+        import xgboost as xgb
+        booster = xgb.Booster()
+        booster.load_model(model_path)
+        if booster.num_boosted_rounds() < int(summary["best_iteration"]) + 1:
+            raise ValueError(f"XGBoost seed {seed} model has fewer trees than its selected iteration")
         model_summary, intervals, metrics_frame = _summary_from_program_metrics(
             metrics_path, seed=271828 + seed,
         )
@@ -368,6 +420,9 @@ def main():
     )
     xgb = _audit_xgboost(args.xgboost_artifact_root, source_integrity, output)
     combined = {**neural, **xgb}
+    program_sets = [value["programs"] for value in combined.values()]
+    if not program_sets or any(names != program_sets[0] for names in program_sets[1:]):
+        raise ValueError("Program identities differ across models or seeds")
     pair_manifest = compare_all(combined, output, n_bootstrap=args.bootstrap_resamples)
 
     metric_names = [
