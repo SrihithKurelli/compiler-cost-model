@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Audit a staged 20-epoch checkpoint against its tuning history and provenance."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import torch
+
+
+def _sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _load_history(path):
+    history = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(history, list) or len(history) != 20:
+        raise ValueError("Expected exactly 20 epoch-history records")
+    epochs = [row.get("epoch") for row in history]
+    if epochs != list(range(1, 21)):
+        raise ValueError(f"Expected epochs 1..20, got {epochs}")
+    for row in history:
+        value = row.get("valid_program_mape")
+        if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            raise ValueError("Every epoch must have finite nonnegative valid_program_mape")
+    return history
+
+
+def _audit_internal_checksums(artifact_dir):
+    sums_path = Path(artifact_dir) / "SHA256SUMS"
+    if not sums_path.is_file():
+        return {"present": False, "valid": None, "self_entry_present": False, "checked_files": 0}
+    files = [p for p in Path(artifact_dir).rglob("*") if p.is_file()]
+    self_entry = False
+    checked = 0
+    for line in sums_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        expected, relative = line.split(None, 1)
+        relative = relative.strip().lstrip("*")
+        basename = Path(relative).name
+        if basename == "SHA256SUMS":
+            self_entry = True
+            continue
+        matches = [path for path in files if path.name == basename]
+        if len(matches) != 1:
+            raise ValueError(f"Cannot resolve checksum path uniquely: {relative}")
+        actual = _sha256(matches[0])
+        if actual != expected:
+            raise ValueError(f"Checksum mismatch for {matches[0]}")
+        checked += 1
+    return {
+        "present": True,
+        "valid": True,
+        "self_entry_present": self_entry,
+        "checked_files": checked,
+    }
+
+
+def _audit_source_integrity(path):
+    source_path = Path(path)
+    if not source_path.is_file():
+        raise ValueError(f"Missing source_integrity.json: {source_path}")
+    source = json.loads(source_path.read_text(encoding="utf-8"))
+    if source.get("dataset_revision") != "d97fc54":
+        raise ValueError("Unexpected source dataset revision")
+    counts = source.get("decompressed_lines", {})
+    expected = {
+        "looperset_train_common_seed42.jsonl.gz": 5000,
+        "looperset_validation_tune_common_seed42.jsonl.gz": 500,
+        "looperset_validation_test_common_seed42.jsonl.gz": 500,
+    }
+    if counts != expected:
+        raise ValueError(f"Unexpected source split counts: {counts}")
+    if source.get("seed", source.get("dataset_sampling_seed")) != 42:
+        raise ValueError("Source data sampling seed is not 42")
+    return {
+        "dataset_revision": source["dataset_revision"],
+        "dataset_sampling_seed": 42,
+        "decompressed_lines": counts,
+        "sha256": source.get("sha256", {}),
+    }
+
+
+def audit_checkpoint(artifact_dir, history_path, checkpoint_path, source_integrity_path,
+                     architecture, model_seed, training_log=None):
+    artifact_dir = Path(artifact_dir)
+    history_path = Path(history_path)
+    checkpoint_path = Path(checkpoint_path)
+    history = _load_history(history_path)
+    values = [float(row["valid_program_mape"]) for row in history]
+    minimum = min(values)
+
+    if architecture == "lstm":
+        # The LSTM training loop saves on <=, so the last epoch tied for the minimum wins.
+        selected = max(i for i, value in enumerate(values) if value == minimum)
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+        if not isinstance(checkpoint, dict) or not checkpoint:
+            raise ValueError("LSTM checkpoint must be a nonempty state_dict")
+        if not all(torch.is_tensor(value) for value in checkpoint.values()):
+            raise ValueError("LSTM checkpoint contains non-tensor state")
+        if not all(torch.isfinite(value).all().item() for value in checkpoint.values()):
+            raise ValueError("LSTM checkpoint contains non-finite tensor values")
+        if "best_valid_program_mape" not in history[-1]:
+            raise ValueError("LSTM history is missing cumulative best-validation metadata")
+        if not math.isclose(float(history[-1]["best_valid_program_mape"]), minimum, rel_tol=1e-7, abs_tol=1e-7):
+            raise ValueError("LSTM cumulative best MAPE does not match epoch history")
+        if training_log is None or not Path(training_log).is_file():
+            raise ValueError("LSTM audit requires the preserved training log")
+        log_text = Path(training_log).read_text(encoding="utf-8", errors="replace")
+        if "Training complete" not in log_text or "Best checkpoint:" not in log_text:
+            raise ValueError("LSTM training log lacks completion/checkpoint markers")
+        checkpoint_metadata = {
+            "embedded_epoch_metadata": False,
+            "selected_epoch_inferred_from_history_and_training_loop": selected + 1,
+            "state_dict_tensor_count": len(checkpoint),
+        }
+    elif architecture in ("ordered_transformer", "orderless_transformer"):
+        selected = min(range(len(values)), key=lambda i: values[i])
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+        if not isinstance(checkpoint, dict):
+            raise ValueError("Transformer checkpoint must be a metadata dictionary")
+        required = {"model_state_dict", "context_mean", "context_std", "epoch", "valid_mape", "model_config"}
+        missing = required - set(checkpoint)
+        if missing:
+            raise ValueError(f"Transformer checkpoint metadata missing: {sorted(missing)}")
+        if int(checkpoint["epoch"]) != selected + 1:
+            raise ValueError("Embedded checkpoint epoch does not match tuning-history selection")
+        if not math.isclose(float(checkpoint["valid_mape"]), minimum, rel_tol=1e-6, abs_tol=1e-5):
+            raise ValueError("Embedded checkpoint tuning MAPE does not match history")
+        expected_positional = architecture == "ordered_transformer"
+        actual_positional = checkpoint["model_config"].get("use_positional_encoding")
+        if actual_positional is not expected_positional:
+            raise ValueError("Checkpoint positional-encoding setting does not match architecture")
+        for key in ("context_mean", "context_std"):
+            values_array = np.asarray(checkpoint[key])
+            if values_array.shape != (4,) or not np.isfinite(values_array).all():
+                raise ValueError(f"Invalid Transformer checkpoint {key}")
+        state = checkpoint["model_state_dict"]
+        if not isinstance(state, dict) or not state:
+            raise ValueError("Transformer checkpoint model_state_dict is empty")
+        if not all(torch.is_tensor(value) and torch.isfinite(value).all().item() for value in state.values()):
+            raise ValueError("Transformer checkpoint contains invalid model tensors")
+        checkpoint_metadata = {
+            "embedded_epoch_metadata": True,
+            "checkpoint_epoch": int(checkpoint["epoch"]),
+            "checkpoint_valid_mape": float(checkpoint["valid_mape"]),
+            "use_positional_encoding": actual_positional,
+            "model_tensor_count": len(state),
+        }
+    else:
+        raise ValueError(f"Unsupported architecture: {architecture}")
+
+    source = _audit_source_integrity(source_integrity_path)
+    checksums = _audit_internal_checksums(artifact_dir)
+    return {
+        "architecture": architecture,
+        "model_seed": int(model_seed),
+        "dataset_sampling_seed": 42,
+        "dataset_revision": "d97fc54",
+        "epochs": 20,
+        "selected_epoch": selected + 1,
+        "best_tuning_program_mape": minimum,
+        "history_sha256": _sha256(history_path),
+        "checkpoint_sha256": _sha256(checkpoint_path),
+        "source_integrity": source,
+        "internal_checksums": checksums,
+        "checkpoint_metadata": checkpoint_metadata,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--artifact-dir", required=True)
+    parser.add_argument("--history", required=True)
+    parser.add_argument("--checkpoint", required=True)
+    parser.add_argument("--source-integrity", required=True)
+    parser.add_argument("--architecture", required=True,
+                        choices=["lstm", "ordered_transformer", "orderless_transformer"])
+    parser.add_argument("--model-seed", required=True, type=int, choices=[42, 2026, 15])
+    parser.add_argument("--training-log")
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+    result = audit_checkpoint(
+        args.artifact_dir, args.history, args.checkpoint, args.source_integrity,
+        args.architecture, args.model_seed, args.training_log,
+    )
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    main()
