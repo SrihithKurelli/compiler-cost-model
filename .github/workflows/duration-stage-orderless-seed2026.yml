@@ -21,6 +21,7 @@ jobs:
     timeout-minutes: 240
     env:
       SOURCE_RUN_ID: ${{ inputs.source_run_id || '52015137615' }}
+      SOURCE_ARTIFACT_ID: "17950658034"
       DATA_ROOT: recovered/data/processed
       OUTPUT_DIR: results/orderless_seed2026_5000_20epochs
     steps:
