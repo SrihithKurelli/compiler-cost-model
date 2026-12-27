@@ -36,7 +36,12 @@ Set via environment variables:
 - `MODEL_WEIGHTS_PATH` — path to the trained checkpoint. Use the weights produced by
   training the cost model (e.g. `best_model_looperset_pact25_compact.pt`). If the path
   ends in `part0.pt` / `part_0.pt` an untrained model is used (search bootstrapping).
-- `TIRAMISU_ROOT` — Tiramisu installation root (read by the search integration).
+- `TIRAMISU_ROOT` — Tiramisu installation root (required by the search integration).
+- `layers` / `dropouts` — optional space-separated architecture overrides. They are
+  honored by the entry point and must match the checkpoint exactly.
+- `LOOPER_TORCH_THREADS` — CPU intra-op thread count (default `1`).
+- `LOOPER_REPRESENTATION_CACHE_SIZE` — LRU cache size for program representations
+  (default `128`; set `0` to disable). This bounds memory during long searches.
 
 The network hyperparameters are fixed to match the trained model: `input_size=846`,
 computation-embedding layers `600 350 200 180`, dropout `0.05`. They can be overridden
@@ -50,5 +55,4 @@ export TIRAMISU_ROOT=/path/to/tiramisu
 printf '%s\n%s\n%s\n' "$PROGRAM_JSON" "$NO_SCHED_JSON" "$SCHED_JSON" | python main.py
 ```
 
-The tensors this interface builds are identical to those produced by the training feature
-extractor, so the checkpoint scores schedules exactly as it was trained to.
+The interface uses the same recursive model state-dict layout and feature construction as training. A deterministic smoke fixture exercises the three-line protocol; the duration-evaluation workflow also loads a real staged checkpoint through this entry point. Standard output is reserved for one numeric prediction per candidate; diagnostics/errors go to standard error.
