@@ -2,7 +2,7 @@ name: Duration stage - Recursive LSTM (seed 15)
 on:
   push:
     branches: ["experiment/three-seed-duration-20"]
-    paths: ["duration-trigger-lstm-seed15.txt"]
+    paths: ["duration-trigger-lstm-seed15-retry2.txt"]
   workflow_dispatch:
     inputs:
       source_run_id:
@@ -61,7 +61,7 @@ jobs:
             experiment.base_path="${WORK_DIR}" \
             data.train_file="${DATA_ROOT}/looperset_train_common_seed42.jsonl.gz" \
             data.valid_file="${DATA_ROOT}/looperset_validation_tune_common_seed42.jsonl.gz" \
-            data.batch_size=256 data.nb_workers=4 data.min_functions_per_footprint=0 \
+            data.batch_size=256 data.nb_workers=2 data.min_functions_per_footprint=0 \
             training.device=cpu training.max_epochs=20 training.seed=15 \
             training.lr=0.00004 training.weight_decay=0.015 \
             2>&1 | tee "${OUTPUT_DIR}/training.log"
