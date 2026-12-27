@@ -106,7 +106,7 @@ def test_embedded_source_hashes_must_match_immutable_reference(tmp_path):
         "valid_mape": 10.0,
         "model_config": {"use_positional_encoding": False},
     }, checkpoint_path)
-    source = tmp_path / "source_integrity.json"
+    source = tmp_path / "immutable_reference.json"
     _source(source)
     embedded = json.loads(source.read_text())
     embedded["sha256"] = {"train.jsonl.gz": "0" * 64}
