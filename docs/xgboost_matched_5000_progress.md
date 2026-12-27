@@ -46,3 +46,37 @@ The extended run is intentionally not triggered until the updated tests pass on 
 ## Interpretation
 
 XGBoost's 1,000-round pilot results are schedule-level predictions summarized as equal-weighted program metrics. Per-program training weights sum to one per program, so programs with more compatible schedules do not dominate training. The old 1,000-training-program XGBoost pilot remains historical and is not interchangeable with this matched 5,000/500/500 experiment.
+
+
+## Final 2,000-round matched run
+
+- Actions run: `52131160973`
+- Artifact: `17985047007`
+- Artifact ZIP SHA-256: `9bbfa5cea30bf3109fdc59d491deb1ccbb11cd77fce5dfb0e6a61fbb7f5b1c1a`
+- All 19 entries in the embedded `SHA256SUMS` file verify.
+- Runtime metadata: Python 3.11.18, PyTorch 2.16.0+cpu, NumPy 2.4.6, pandas 3.1.2, SciPy 1.17.1, scikit-learn 1.9.1, XGBoost 3.2.0.
+- All three seeds completed early stopping before the 2,000-round ceiling. The tuning history length, selected iteration, best tuning score, and saved model were independently checked.
+
+| Seed | Best iteration (zero-based) | Best tuning program-weighted MAPE | Round cap reached? |
+|---:|---:|---:|---|
+| 42 | 1,271 | 76.3590% | No |
+| 2026 | 1,326 | 75.9964% | No |
+| 15 | 883 | 76.7704% | No |
+
+### Final held-out metrics
+
+| Metric | Seed 42 | Seed 2026 | Seed 15 | Mean ± sample SD |
+|---|---:|---:|---:|---:|
+| MAPE (%) ↓ | 75.7356 | 75.7546 | 76.1271 | 75.8724 ± 0.2208 |
+| Spearman ↑ | 0.6386 | 0.6417 | 0.6349 | 0.6384 ± 0.0034 |
+| nDCG ↑ | 0.9237 | 0.9244 | 0.9224 | 0.9235 ± 0.0010 |
+| nDCG@5 ↑ | 0.7724 | 0.7737 | 0.7687 | 0.7716 ± 0.0026 |
+| nDCG@1 ↑ | 0.7307 | 0.7341 | 0.7247 | 0.7298 ± 0.0048 |
+| Top-1 optimal (%) ↑ | 15.0 | 14.2 | 12.8 | 14.0 ± 1.1 |
+| Mean regret (%) ↓ | 94.32 | 90.13 | 106.28 | 96.91 ± 8.38 |
+| Median regret (%) ↓ | 24.10 | 23.45 | 26.27 | 24.61 ± 1.48 |
+| P90 regret (%) ↓ | 189.12 | 176.29 | 190.35 | 185.25 ± 7.78 |
+
+Each seed has 500 unique program-level metric rows and 57,750 schedule-level predictions. The identity manifest confirms zero train/tuning/test program overlap, 5,000 / 500 / 500 programs, 629,951 / 60,367 / 57,750 common schedules, one identity schedule per program, and zero duplicate schedule keys. The split-file SHA-256 values match the immutable source artifact. The test program-name digest is `df05a27a83e5a9bbe6682175caac022616fcc40ad412ab1098d8d2aacc176426`.
+
+The 1,000-round pilot is retained as a cap-limited diagnostic. The 2,000-round run is the primary matched XGBoost result because all seeds selected a best iteration before the cap and the saved tuning curves independently confirm the selected iteration. Held-out metrics were generated after tuning-only early stopping; they did not affect round selection. The fixed holdout was previously evaluated in historical five-epoch pilots, so these are comparative results on a previously exposed benchmark set, not fresh generalization estimates.
