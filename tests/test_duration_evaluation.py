@@ -2,6 +2,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from scripts.run_duration_evaluation import (
     LABELS,
@@ -37,7 +38,7 @@ def test_program_metric_summary_uses_program_level_rows_and_bootstrap(tmp_path):
 
     summary, intervals, returned = _summary_from_program_metrics(path, n_bootstrap=50)
     assert summary["programs"] == 500
-    assert summary["MAPE"] == frame["mape"].mean()
+    assert summary["MAPE"] == pytest.approx(frame["mape"].mean())
     assert summary["Top-1 optimal (%)"] == 50.0
     assert len(returned) == 500
     assert len(intervals["MAPE"]) == 2
