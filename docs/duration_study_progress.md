@@ -66,3 +66,24 @@ All percentages in the tables above are **tuning program-weighted MAPE used for 
 PR #15 remains draft and unmerged: https://github.com/SrihithKurelli/compiler-cost-model/pull/15
 
 The five training runs were launched from head `e8c288d0f89a1eb9e7700ccef46cfa69cf1ec36b`. Subsequent branch changes only correct Ordered Transformer job labels and remove PR-synchronization triggers that could cause duplicate expensive runs; the training commands, seeds, data, and model code were not changed. The current head must still pass CI and final workflow/config review.
+
+
+## Duplicate successful attempts and primary-artifact rule
+
+The repository artifact listing revealed earlier successful attempts for five of the same missing combinations. They were produced before the final PR-trigger cleanup. The workflows had both push-marker and pull-request path triggers, so opening/synchronizing the PR could enqueue another run. Per-workflow concurrency groups were configured with `cancel-in-progress: false`; the runs were queued rather than intentionally launched as parallel replicates. All artifacts are retained and must not be deleted.
+
+To avoid selecting a result based on which tuning score looks best, the primary artifact for each duplicated combination is the **earliest successful complete run**. Later successful runs are retained as rerun/sensitivity evidence and are not counted as extra model seeds.
+
+| Architecture | Seed | Primary run / artifact | Primary best epoch / tuning MAPE | Later duplicate run / artifact | Later best epoch / tuning MAPE |
+|---|---:|---|---:|---|---:|
+| Recursive LSTM | 2026 | `52095535380` / `17975895339` | 20 / 66.0087% | `52095786506` / `17981892948` | 20 / 67.2830% |
+| Ordered Transformer | 15 | `52095779155` / `17975619797` | 20 / 45.0647% | `52095786336` / `17981834897` | 19 / 45.1702% |
+| Ordered Transformer | 2026 | `52095770206` / `17976403961` | 16 / 45.3317% | `52095786325` / `17981860001` | 16 / 45.3688% |
+| Orderless Transformer | 15 | `52095549930` / `17974708112` | 20 / 45.8891% | `52095786314` / `17981347911` | 18 / 45.7461% |
+| Orderless Transformer | 2026 | `52095539748` / `17974867319` | 19 / 46.1623% | `52095786316` / `17980059397` | 19 / 46.1623% |
+
+All ten artifacts were downloaded and their external ZIP digests matched GitHub. For each, source-data hashes match the immutable source artifact. For the older five, all non-self entries in `SHA256SUMS` verify; for the newer five, all entries verify. Transformer checkpoint-embedded epochs/MAPEs match their own histories and the positional-encoding flag matches the architecture. The earlier LSTM seed-2026 artifact has a state-dict-only checkpoint; its 20-epoch history and final training-log best MAPE agree (66.0087%), but the checkpoint itself does not embed its selected epoch.
+
+The duplicate scores differ for some same-seed runs even though the training code and data hashes match. The staged workflows install `torch` without an exact version pin and do not record the resolved training-environment versions in each artifact. Therefore exact rerun determinism is not established. This is a reproducibility limitation; do not average duplicate attempts as if they were independent seeds. The primary-artifact rule above is fixed by run chronology, not by metric value.
+
+The duplicate-trigger cause has been corrected: all six duration workflows are now push-marker-only (no `pull_request` trigger), and the Ordered Transformer jobs are named `train-ordered`. This prevents future PR synchronization from queuing another full training attempt. The active LSTM seed-15 retry is unaffected because it was already running from its original workflow revision.
