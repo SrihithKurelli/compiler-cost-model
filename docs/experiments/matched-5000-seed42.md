@@ -1,4 +1,7 @@
-# 5,000-program matched evaluation (seed 42)
+# 5,000-program matched evaluation — historical five-epoch pilot
+
+
+> **Held-out exposure disclosure:** this report contains historical test-set metrics. The three pilot artifacts (model seeds 42, 2026, and 15) each include test predictions and per-program metrics for all three architectures. The 500 test program identities and 57,750 schedule identities are identical across the pilots and match the fixed identities later used by the 20-epoch duration study. These results were not used for checkpoint selection, but the benchmark holdout has been evaluated and is not untouched. Do not describe subsequent 20-epoch test metrics as fresh unbiased generalization estimates.
 
 ## Run provenance
 
