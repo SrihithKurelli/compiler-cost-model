@@ -137,7 +137,7 @@ def extract_features(program, schedule):
 
 
 def load_split(path):
-    X, targets, execution_times, program_names = [], [], [], []
+    X, targets, execution_times, program_names, schedule_indices = [], [], [], [], []
     with gzip.open(path, "rt", encoding="utf-8") as source:
         for line in source:
             if not line.strip():
@@ -146,7 +146,7 @@ def load_split(path):
             initial_time = float(program["initial_execution_time"])
             if not math.isfinite(initial_time) or initial_time <= 0:
                 raise ValueError(f"Invalid initial time: {program.get('program_name')}")
-            for schedule in program["schedules_list"]:
+            for schedule_index, schedule in enumerate(program["schedules_list"]):
                 times = schedule["execution_times"]
                 if len(times) != 1:
                     raise ValueError("Expected one pooled execution time per schedule")
@@ -158,10 +158,12 @@ def load_split(path):
                 targets.append(speedup)
                 execution_times.append(execution_time)
                 program_names.append(program["program_name"])
+                schedule_indices.append(schedule_index)
     if not X:
         raise ValueError(f"No samples found in {path}")
     frame = pd.DataFrame({
         "program_name": program_names,
+        "schedule_index": np.asarray(schedule_indices, dtype=np.int64),
         "speedup": np.asarray(targets, dtype=np.float32),
         "execution_time": np.asarray(execution_times, dtype=np.float32),
     })

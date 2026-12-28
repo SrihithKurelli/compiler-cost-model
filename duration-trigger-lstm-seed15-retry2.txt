@@ -1,0 +1,2 @@
+Explicit retry after verifying run 52095786361 attempt 4 remained pending with no job record. Pinned CPU PyTorch, 2 preprocessing workers, same immutable 5000/500/500 identities.
+RETRY_AFTER_RESUMABLE_EXTRACTION_FIX=2026-12-28T08:15:00+09:00

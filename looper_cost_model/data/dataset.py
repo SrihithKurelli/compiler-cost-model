@@ -40,7 +40,7 @@ from . import features as F
 from .looperset import ScheduleTooComplexException, normalize_schedule, stream_jsonl_gz
 
 # Number of functions each worker buffers before flushing a shard to disk.
-_FLUSH_EVERY = 500
+_FLUSH_EVERY = 100
 # Fraction of GPU memory to fill with resident batches before spilling to CPU. Kept well
 # below 1.0 so the remainder is available for the forward/backward pass; when a split is
 # larger than GPU memory the un-resident batches simply stream from CPU RAM per step.
@@ -127,6 +127,8 @@ def _extract_worker(input_q, output_q):
             flush()
 
     flush()
+    # This marker is the commit record for this worker's complete shard set.
+    (Path(cache_dir) / f"worker_{worker_id}.done").write_text("complete\\n", encoding="utf-8")
     output_q.put(worker_id)
 
 
@@ -139,52 +141,77 @@ def _load_programs(dataset_file):
 
 
 def extract_features(dataset_file, cache_dir, nb_workers=8, seed=42):
-    """Extract features for a split into pickle shards under ``cache_dir``.
+    """Extract features into resumable worker shards.
 
-    If ``cache_dir`` already contains shards, extraction is skipped (idempotent /
-    resumable). Uses ``nb_workers`` processes; the parent frees each program record as it
-    is dispatched so it never holds the whole raw split alongside the workers' output.
+    A worker writes a completion marker only after all of its shards are durable.
+    Interrupted workers are re-extracted on retry; completed workers are preserved.
     """
+    if nb_workers < 1:
+        raise ValueError("nb_workers must be at least 1")
     cache_dir = Path(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
-    if any(cache_dir.glob("shard_*.pkl")):
-        print(f"Feature cache already present in {cache_dir}; skipping extraction.")
-        return
 
     programs_dict = _load_programs(dataset_file)
     function_list = list(programs_dict.keys())
     random.Random(seed).shuffle(function_list)
     chunk_size = (len(function_list) // nb_workers) + 1
-    print(f"Extracting {len(function_list)} programs with {nb_workers} workers "
-          f"(~{chunk_size} programs/worker).")
+    chunks = {
+        worker_id: function_list[worker_id * chunk_size:(worker_id + 1) * chunk_size]
+        for worker_id in range(nb_workers)
+    }
 
-    # Use spawn so workers start with a fresh address space and receive their program
-    # chunk only via the queue -- with fork they would copy-on-write inherit the entire
-    # raw split (tens of GB) held by the parent at process-start time.
+    pending = []
+    for worker_id, names in chunks.items():
+        marker = cache_dir / f"worker_{worker_id}.done"
+        if marker.is_file():
+            continue
+        # These are derived cache shards only. Never touch source datasets or artifacts.
+        for shard in cache_dir.glob(f"shard_{worker_id}_*.pkl"):
+            shard.unlink()
+        if names:
+            pending.append((worker_id, names))
+
+    if not pending:
+        print(f"Feature cache complete in {cache_dir}; skipping extraction.")
+        return
+
+    print(
+        f"Extracting {sum(len(names) for _, names in pending)} programs "
+        f"across {len(pending)} incomplete workers."
+    )
     ctx = multiprocessing.get_context("spawn")
     manager = ctx.Manager()
     input_queue = manager.Queue()
     output_queue = manager.Queue()
     workers = [
         ctx.Process(target=_extract_worker, args=(input_queue, output_queue))
-        for _ in range(nb_workers)
+        for _ in pending
     ]
-    for w in workers:
-        w.start()
+    for worker in workers:
+        worker.start()
 
-    for i in range(nb_workers):
-        names = function_list[i * chunk_size: (i + 1) * chunk_size]
-        chunk = {name: programs_dict.pop(name) for name in names}
-        input_queue.put((i, chunk, str(cache_dir)))
+    for worker_id, names in pending:
+        chunk = {name: programs_dict[name] for name in names}
+        input_queue.put((worker_id, chunk, str(cache_dir)))
         del chunk
 
     del programs_dict, function_list
     gc.collect()
 
-    for _ in range(nb_workers):
-        output_queue.get()
-    for w in workers:
-        w.join()
+    for worker in workers:
+        worker.join()
+
+    failed = [worker.exitcode for worker in workers if worker.exitcode != 0]
+    missing = [
+        worker_id for worker_id, _ in pending
+        if not (cache_dir / f"worker_{worker_id}.done").is_file()
+    ]
+    if failed or missing:
+        raise RuntimeError(
+            "Feature extraction incomplete; completed worker shards were preserved. "
+            f"worker_exit_codes={failed}, incomplete_workers={missing}. "
+            "Rerun to resume only incomplete workers."
+        )
 
 
 # --------------------------------------------------------------------------------------

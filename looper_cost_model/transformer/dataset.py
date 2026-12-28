@@ -182,7 +182,7 @@ class TransformerScheduleDataset(Dataset):
             context = extract_program_context(program)
             context = (context - self.context_mean) / self.context_std
 
-            for schedule in program["schedules_list"]:
+            for schedule_index, schedule in enumerate(program["schedules_list"]):
                 times = schedule["execution_times"]
 
                 if len(times) != 1:
@@ -211,6 +211,7 @@ class TransformerScheduleDataset(Dataset):
 
                 self.samples.append({
                     "program_name": program_name,
+                    "schedule_index": schedule_index,
                     "transformations": transformations,
                     "context": context.copy(),
                     "speedup": np.float32(speedup),
@@ -262,5 +263,6 @@ class TransformerScheduleDataset(Dataset):
             "speedup": torch.tensor(sample["speedup"]),
             "execution_time": torch.tensor(sample["execution_time"]),
             "program_name": sample["program_name"],
+            "schedule_index": sample["schedule_index"],
             "sequence_length": sequence_length,
         }

@@ -1,0 +1,92 @@
+{
+  "program_json": {
+    "memory_size": "1",
+    "iterators": {
+      "i0": {
+        "lower_bound": "0",
+        "upper_bound": "8",
+        "parent_iterator": null,
+        "child_iterators": [],
+        "computations_list": [
+          "c0"
+        ]
+      }
+    },
+    "computations": {
+      "c0": {
+        "absolute_order": 0,
+        "iterators": [
+          "i0"
+        ],
+        "comp_is_reduction": false,
+        "write_access_relation": "{ c0[i0] -> buf0[i0] }",
+        "write_buffer_id": 0,
+        "data_type": "float32",
+        "data_type_size": 4,
+        "accesses": [
+          {
+            "access_is_reduction": false,
+            "buffer_id": 0,
+            "access_matrix": [
+              [
+                1,
+                0
+              ]
+            ]
+          }
+        ],
+        "expression_representation": {
+          "expr_type": "add",
+          "dtype": "float32",
+          "children": [
+            {
+              "expr_type": "const",
+              "dtype": "float32",
+              "children": []
+            },
+            {
+              "expr_type": "const",
+              "dtype": "float32",
+              "children": []
+            }
+          ]
+        }
+      }
+    }
+  },
+  "no_sched_json": {
+    "tree_structure": {
+      "roots": [
+        {
+          "loop_name": "i0",
+          "child_list": [],
+          "computations_list": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    "fusions": null
+  },
+  "schedule_json": {
+    "c0": {
+      "tiling": null,
+      "unrolling_factor": 0,
+      "parallelized_dim": null,
+      "shiftings": [],
+      "transformations_list": []
+    },
+    "tree_structure": {
+      "roots": [
+        {
+          "loop_name": "i0",
+          "child_list": [],
+          "computations_list": [
+            "c0"
+          ]
+        }
+      ]
+    },
+    "fusions": null
+  }
+}

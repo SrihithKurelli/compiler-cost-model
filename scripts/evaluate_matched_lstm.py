@@ -45,6 +45,10 @@ def main():
 
     prepared = load_batches(batched_dir, split, device=cfg.training.device)
     predictions = predictions_dataframe(model, prepared, cfg.training.device)
+    # sched_name is the zero-padded original index in the frozen schedules_list.
+    predictions["schedule_index"] = pd.to_numeric(
+        predictions["sched_name"], errors="raise"
+    ).astype(int)
     program_metrics = score(predictions).rename(columns={
         "name": "program_name",
         "MAPE": "mape",

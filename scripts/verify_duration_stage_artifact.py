@@ -23,8 +23,8 @@ def verify(root: Path) -> dict:
         raise ValueError("Unexpected dataset revision")
     if metadata.get("candidate_training_programs") != 5000 or metadata.get("candidate_validation_programs_before_tune_test_split") != 1000:
         raise ValueError("Expected 5,000 training and 1,000 validation candidates")
-    if metadata.get("seed") != 42 or metadata.get("dataset_sampling_seed") != 42:
-        raise ValueError("Expected sampling/model seed 42")
+    if metadata.get("dataset_sampling_seed") != 42:
+        raise ValueError("Expected dataset sampling seed 42")
     if metadata.get("epochs_per_model") != 20:
         raise ValueError("Expected exactly 20 epochs per model")
     if metadata.get("device") != "cpu":
@@ -74,7 +74,32 @@ def verify(root: Path) -> dict:
             )
         decompressed_lines[path.name] = count
     hashes = {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in (metadata_path, split_path, train_programs_path, train, tune, test)}
-    return {"dataset_revision": "d97fc54", "train_candidates": 5000, "tuning_programs": 500, "test_programs": 500, "seed": 42, "device": "cpu", "decompressed_lines": decompressed_lines, "sha256": hashes}
+    # The immutable source bundle predates per-artifact SHA256SUMS files. Pin its
+    # GitHub artifact digest in the workflow, then create a deterministic local
+    # tree manifest so subsequent checkpoint audits also cover every extracted file.
+    artifact_tree_hashes = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.name != "SHA256SUMS":
+            artifact_tree_hashes[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path = root / "SHA256SUMS"
+    manifest_path.write_text(
+        "".join(f"{digest}  {relative}\n" for relative, digest in artifact_tree_hashes.items()),
+        encoding="utf-8",
+    )
+    return {
+        "dataset_revision": "d97fc54",
+        "train_candidates": 5000,
+        "tuning_programs": 500,
+        "test_programs": 500,
+        "seed": 42,  # Backward-compatible alias for dataset_sampling_seed.
+        "dataset_sampling_seed": 42,
+        "source_experiment_model_seed": metadata.get("seed"),
+        "device": "cpu",
+        "decompressed_lines": decompressed_lines,
+        "sha256": hashes,
+        "artifact_tree_sha256": artifact_tree_hashes,
+        "artifact_tree_manifest": "SHA256SUMS",
+    }
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()

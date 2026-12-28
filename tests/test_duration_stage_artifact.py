@@ -70,14 +70,26 @@ def test_rejects_jsonl_identity_mismatch(tmp_path):
         verify(tmp_path)
 
 
-def test_rejects_wrong_seed(tmp_path):
+def test_rejects_wrong_dataset_sampling_seed(tmp_path):
     _bundle(tmp_path)
     path = tmp_path / "runs/matched_seed42_5000_1000/experiment_metadata.json"
     metadata = json.loads(path.read_text())
-    metadata["seed"] = 15
+    metadata["dataset_sampling_seed"] = 15
     path.write_text(json.dumps(metadata))
-    with pytest.raises(ValueError, match="seed 42"):
+    with pytest.raises(ValueError, match="dataset sampling seed 42"):
         verify(tmp_path)
+
+
+def test_source_model_seed_is_distinct_from_dataset_sampling_seed(tmp_path):
+    _bundle(tmp_path)
+    path = tmp_path / "runs/matched_seed42_5000_1000/experiment_metadata.json"
+    metadata = json.loads(path.read_text())
+    metadata["seed"] = 2026
+    metadata["dataset_sampling_seed"] = 42
+    path.write_text(json.dumps(metadata))
+    result = verify(tmp_path)
+    assert result["dataset_sampling_seed"] == 42
+    assert result["source_experiment_model_seed"] == 2026
 
 
 def test_rejects_train_validation_overlap(tmp_path):
@@ -97,3 +109,20 @@ def test_rejects_wrong_split_seed(tmp_path):
     path.write_text(json.dumps(split))
     with pytest.raises(ValueError, match="split seed 314159"):
         verify(tmp_path)
+
+
+
+def test_valid_bundle_writes_complete_tree_checksum_manifest(tmp_path):
+    import hashlib
+
+    _bundle(tmp_path)
+    result = verify(tmp_path)
+    manifest = tmp_path / "SHA256SUMS"
+    assert manifest.is_file()
+    lines = [line for line in manifest.read_text().splitlines() if line.strip()]
+    assert len(lines) == 6
+    assert len(result["artifact_tree_sha256"]) == 6
+    for line in lines:
+        expected, relative = line.split(None, 1)
+        path = tmp_path / relative
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == expected

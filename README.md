@@ -265,13 +265,13 @@ choices are defined in the workflow file. Each run uploads its metadata, audit r
 checkpoints, predictions, paired statistics, and split manifest as a GitHub Actions
 artifact.
 
-### Latest 5,000-program matched evaluation
+### Historical five-epoch 5,000-program matched pilot
 
 Three matched 5,000-program runs have completed successfully (model seeds 42, 2026, and 15). All use LOOPerSet revision `d97fc54`, dataset sampling seed 42, five epochs, and the same 5,000 training / 500 tuning / 500 held-out test programs. The three artifacts contain identical sets of 500 held-out test programs. Across the three seeds, the ordered Transformer outperformed the recursive LSTM on all reported mean metrics. The orderless Transformer showed similar MAPE and modestly stronger mean nDCG metrics, but not a uniform win across every ranking metric.
 
-The seed-15 retry completed successfully on the pinned Ubuntu 24.04 runner; all model stages and artifact upload passed. Its audit found 5,000 valid training programs, 500 valid tuning programs, 500 valid test programs, and zero unexpected compatibility errors. This supersedes the earlier interrupted seed-15 attempts.
+The seed-15 five-epoch pilot completed successfully on the pinned Ubuntu 24.04 runner; all model stages and artifact upload passed. Its audit found 5,000 valid training programs, 500 valid tuning programs, 500 valid test programs, and zero unexpected compatibility errors.
 
-See the [5,000-program experiment report](docs/experiments/matched-5000-seed42.md) for three-seed mean ± sample SD, data audits, paired analyses, run provenance, limitations, and reproducibility information. The [seed-42 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052), [seed-2026 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51930887261), and [seed-15 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51969564854) contain their respective checkpoints, predictions, split manifests, and audit outputs.
+See the [historical five-epoch 5,000-program pilot report](docs/experiments/matched-5000-seed42.md) for three-seed mean ± sample SD, data audits, paired analyses, run provenance, limitations, and reproducibility information. The [seed-42 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51912510052), [seed-2026 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51930887261), and [seed-15 run](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/51969564854) contain their respective checkpoints, predictions, split manifests, and audit outputs.
 
 ### Order-agnostic XGBoost feature baseline
 
@@ -299,17 +299,20 @@ execution time and the schedule execution time, with the lower bound clipped at
 weight during training. Hyperparameters and early stopping are selected using the
 program-level tuning partition.
 
-#### Historical 1,000-program pilot protocol (not matched to the 5,000-program study)
+#### Historical 1,000-program protocol
 
-The historical XGBoost pilot uses a smaller training set than the 5,000-program Transformer experiments. It shares the pinned LOOPerSet revision and split policy, but the training count differs and the retained artifact inventory does not establish exact program/schedule identity overlap with the 5,000-program test. It is therefore a historical cross-protocol pilot, not a matched head-to-head comparison:
+The following command and pilot table below document the **historical 1,000-training-program experiment** (1,000 train / 500 tune / 500 held-out programs). They are retained for reproducibility and must not be confused with the later matched 5,000-program experiments.
 
 | Partition | Programs | Purpose |
 | --- | ---: | --- |
 | Training | 1,000 | Fit model parameters |
 | Tuning | 500 | Select the number of boosting rounds |
-| Held-out test | 500 | Final evaluation only |
+| Held-out test | 500 | Previously exposed benchmark evaluation |
 
-The old pilot uses common accepted schedules within its own 1,000/500/500 split. The LOOPerSet source revision is pinned to `d97fc54`; model seeds (`42`, `15`, and `2026`) share that pilot's sampled programs and partitions. Do not infer that those identities are identical to the 5,000-program study.
+The comparison uses common accepted schedules so that the models are evaluated on
+the same candidate schedules. The LOOPerSet source revision used by the experiment
+workflow is pinned to `d97fc54`. Three model seeds (`42`, `15`, and `2026`) are
+used with the same sampled programs and partitions.
 
 Prepare the common accepted-schedule datasets using the repository's existing
 cleaning, compatibility, and matched-split scripts before running the baseline.
@@ -328,9 +331,28 @@ The output directory contains per-seed model files, predictions, per-program
 metrics, and summary files. `all_seed_summary.json` aggregates the results across
 the three seeds.
 
-#### Historical cross-protocol pilot results (descriptive only)
+The historical pilot results below belong only to that 1,000-training-program protocol.
 
-The following table preserves the previously reported means and sample standard deviations. The Ordered Transformer column comes from the 5,000-program five-epoch pilot, while XGBoost comes from the separate 1,000-training-program pilot. These are not a fair matched comparison; the training set sizes differ and exact test identity overlap has not been independently established. No original 1,000-program XGBoost artifact was present in the current Actions artifact inventory, so these historical numbers cannot be re-audited from a retained artifact.
+#### Matched 5,000-program experiments (separate protocols)
+
+Two later experiments use the immutable common source artifact (LOOPerSet revision `d97fc54`, sampling seed 42, split seed 314159; 5,000 train / 500 tune / 500 held-out programs; 629,951 / 60,367 / 57,750 schedules):
+
+1. **1,000-round matched pilot:** run [#52129493072](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52129493072), artifact `17983648654`. This is a cap-limited pilot: seeds 42 and 2026 reached iterations 999 and 998. Do not treat it as the final tuned baseline.
+2. **Final matched 2,000-round XGBoost:** run [#52131160973](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52131160973), artifact `17985047007`. The run used pinned dependencies, tuning-only early stopping with 100-round patience, saved tuning curves, and did not exhaust the 2,000-round cap. Its external ZIP SHA-256 is `9bbfa5cea30bf3109fdc59d491deb1ccbb11cd77fce5dfb0e6a61fbb7f5b1c1a`; the artifact's 19 internal file checksums were independently verified. The final metrics and identity manifest are preserved in the artifact; they must be used rather than the historical 1,000-program table above.
+
+These 5,000-program runs use the same previously exposed fixed holdout described in the duration-study disclosure. Results are comparable on the requested identities but are not fresh unbiased generalization estimates.
+
+#### Final 20-epoch, three-seed, four-model comparison
+
+The completed CPU-only duration study compares Ordered Transformer, Orderless Transformer, Recursive LSTM, and the matched XGBoost baseline on the same 5,000/500/500 program split. Across three seeds, Ordered Transformer has the lowest mean MAPE (46.8658% ± 0.1185 sample SD); XGBoost has the strongest mean ranking metrics and top-1 optimal selection (14.00% ± 1.11%). The LSTM has substantially weaker ranking and very high, skewed schedule-selection regret. These are different objectives, so the result is not a universal win for one model.
+
+The [final duration-study results and provenance record](docs/duration_study_final_results.md) contains the complete mean ± sample SD tables, per-seed checkpoint selection, artifact register, paired statistical protocol, LSTM regret analysis, reproducibility details, and the required previously-exposed-holdout disclosure.
+
+#### Pilot results
+
+The following table reports mean and sample standard deviation across the three
+training seeds on the held-out test programs. The Transformer values are from the
+matched ordered-Transformer experiment.
 
 | Metric | Ordered Transformer | XGBoost feature baseline |
 | --- | ---: | ---: |
@@ -348,31 +370,16 @@ selection measures how often the model's highest-ranked schedule is actually the
 best candidate in the evaluated set. Lower mean regret indicates a smaller performance
 loss from selecting the model's top-ranked schedule instead of the optimal candidate.
 
-In this historical cross-protocol comparison, the reported XGBoost run has stronger ranking metrics but the Transformer has lower MAPE. Because the training-set sizes and exact identity overlap differ or are unverified, this is descriptive historical context only and must not be used to claim relative model superiority. Numerical prediction accuracy and schedule ranking are distinct objectives.
+In this pilot, the ordered Transformer achieves lower MAPE, while XGBoost achieves
+better ranking metrics and top-1 optimal selection on the sampled held-out programs.
+This illustrates that numerical prediction accuracy and schedule-ranking quality are
+different objectives: a model can be less accurate in its predicted speedup values
+while still ranking candidate schedules more effectively.
 
 These results should be interpreted as **pilot evidence**, not proof that either
 approach is universally better. The evaluation uses 500 held-out programs and three
 training seeds. Broader claims require larger and more diverse held-out evaluations,
 and paired statistical analysis should be considered when comparing models.
-
-
-#### Matched 5,000-program XGBoost baseline
-
-A separate matched CPU-only baseline has now completed on the exact immutable 5,000/500/500 common datasets used by the 20-epoch neural duration study. It uses model seeds 42, 2026, and 15, 252 handcrafted features, program-balanced training weights, and tuning-only early stopping (2,000-round ceiling, 100-round patience). All three seeds selected a best iteration before the ceiling.
-
-| Metric | XGBoost mean ± sample SD |
-| --- | ---: |
-| MAPE (%) ↓ | 75.8724 ± 0.2208 |
-| Spearman ↑ | 0.6384 ± 0.0034 |
-| nDCG ↑ | 0.9235 ± 0.0010 |
-| nDCG@5 ↑ | 0.7716 ± 0.0026 |
-| nDCG@1 ↑ | 0.7298 ± 0.0048 |
-| Top-1 optimal (%) ↑ | 14.0 ± 1.1 |
-| Mean regret (%) ↓ | 96.91 ± 8.38 |
-| Median regret (%) ↓ | 24.61 ± 1.48 |
-| P90 regret (%) ↓ | 185.25 ± 7.78 |
-
-Run [#52131160973](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52131160973), artifact [#17985047007](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52131160973/artifacts/17985047007). ZIP SHA-256: `9bbfa5cea30bf3109fdc59d491deb1ccbb11cd77fce5dfb0e6a61fbb7f5b1c1a`. All 19 internal checksums and the split identity manifest were verified. The 500-program holdout was evaluated in historical five-epoch pilots, so these are results on a previously exposed benchmark holdout, not fresh generalization estimates. The full four-model paired comparison is pending the frozen neural-checkpoint evaluation.
 
 ### Tests
 
@@ -390,15 +397,11 @@ GitHub Actions runs the repository's configured checks on pushes to the developm
 branches and on pull requests to `main`.
 
 
-### Training-duration study (seed 42)
+### Training-duration study (20 epochs)
 
-A staged 20-epoch duration study was run on the same immutable LOOPerSet
-program partition for the Ordered Transformer, Recursive LSTM, and Orderless
-Transformer. The source revision is `d97fc54`; the program split uses seed
-`314159` (5,000 training, 500 tuning, and 500 held-out programs), and model
-seed `42`. Training ran on CPU. Checkpoints were selected using the minimum
-program-weighted tuning MAPE only. The staged LSTM and Orderless workflows did
-not evaluate the held-out test partition.
+A staged 20-epoch duration study uses the immutable LOOPerSet revision `d97fc54`, dataset sampling seed `42`, validation split seed `314159`, and fixed 5,000 training / 500 tuning / 500 held-out program identities (629,951 / 60,367 / 57,750 common schedules). The model seeds are `42`, `2026`, and `15`; model seed is distinct from dataset sampling seed. Training is CPU-only, and checkpoint selection uses tuning program-weighted MAPE only.
+
+Seed-42 results are preserved:
 
 | Architecture | Best tuning epoch | Best tuning program MAPE |
 | --- | ---: | ---: |
@@ -406,31 +409,13 @@ not evaluate the held-out test partition.
 | Recursive LSTM | 18 | 68.6972% |
 | Orderless Transformer | 20 | 45.9832% |
 
-All three models improved beyond epoch 5 on this particular tuning partition.
-This is evidence that a five-epoch budget was insufficient for these
-configurations and this split; it is not evidence of convergence, a universal
-optimal epoch budget, or cross-seed robustness. The Transformer variants were
-still improving at epoch 20. Only model seed 42 has a complete 20-epoch
-three-architecture comparison; a confirmatory seed study was not performed.
+The missing architecture/seed combinations are being completed and audited; see [the live duration-study progress and artifact audit](docs/duration_study_progress.md). That log records exact run/artifact IDs, duplicate attempts, selected-checkpoint rules, checksums, and current blockers. Do not interpret tuning MAPE as held-out performance.
 
-**Evaluation protocol deviation:** the original monolithic run evaluated the
-Ordered Transformer on the held-out test partition before the duration policy
-was fixed and before the other architectures completed. That test result is
-not used for epoch/checkpoint selection and should not be interpreted as an
-independent final duration evaluation. The staged LSTM and Orderless jobs
-used training and tuning data only. No held-out test results are reported for
-this duration study.
+**Held-out exposure limitation:** the historical five-epoch pilot artifacts contain test predictions and per-program metrics for all three architectures and all three model seeds. Their 500 test program identities and 57,750 schedule identities match the fixed holdout used by this duration study. The Ordered Transformer seed-42 test was also evaluated in the original 20-epoch source run. Therefore this holdout is **previously exposed**, not untouched. The 20-epoch training and checkpoint selection remain tuning-only, but later test metrics must not be described as fresh unbiased generalization estimates. A new independent test set is required before making external generalization claims.
 
-The original staged archives contain an invalid self-entry in their embedded
-`SHA256SUMS` files (the recorded value is SHA-256 of an empty file). The
-archive ZIP digests and all non-manifest payload hashes were independently
-verified and recorded in
-[`reports/duration_stage_artifact_integrity_2026-12-27.json`](reports/duration_stage_artifact_integrity_2026-12-27.json).
-Do not treat the embedded manifest self-entry as valid.
+The original seed-42 archive has a historical self-checksum defect in two embedded manifests; all non-self payload checksums and external artifact digests were verified. See [the artifact-integrity report](reports/duration_stage_artifact_integrity_2026-12-27.json) and the progress log.
 
-Artifacts: [original partial run #52015137615](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52015137615),
-[staged LSTM run #52052971903](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52052971903),
-and [staged Orderless run #52052974942](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52052974942).
+Artifacts: [immutable source run #52015137615](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52015137615), [seed-42 LSTM run #52052971903](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52052971903), and [seed-42 Orderless run #52052974942](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52052974942).
 
 ## Citation
 
