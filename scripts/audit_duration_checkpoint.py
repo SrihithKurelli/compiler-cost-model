@@ -43,6 +43,7 @@ def _audit_internal_checksums(artifact_dir):
         raise ValueError("Checksum manifest must not be a symlink")
 
     entries = {}
+    self_entry = False
     for line_number, line in enumerate(sums_path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             continue
@@ -55,7 +56,10 @@ def _audit_internal_checksums(artifact_dir):
         if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
             raise ValueError(f"Unsafe checksum path on line {line_number}: {raw_path}")
         if relative.as_posix() == "SHA256SUMS":
-            raise ValueError("SHA256SUMS must not contain a self-checksum entry")
+            if self_entry:
+                raise ValueError("Duplicate SHA256SUMS self-checksum entry")
+            self_entry = True
+            continue
         key = relative.as_posix()
         if key in entries:
             raise ValueError(f"Duplicate checksum manifest entry: {key}")
@@ -115,7 +119,7 @@ def _audit_internal_checksums(artifact_dir):
     return {
         "present": True,
         "valid": True,
-        "self_entry_present": False,
+        "self_entry_present": self_entry,
         "checked_files": len(resolved),
         "covered_files": len(resolved),
         "uncovered_files": 0,
