@@ -1,5 +1,55 @@
 # LOOPerCostModel
 
+[![Python CI](https://github.com/SrihithKurelli/compiler-cost-model/actions/workflows/python-ci.yml/badge.svg?branch=main)](https://github.com/SrihithKurelli/compiler-cost-model/actions/workflows/python-ci.yml)
+
+A learned cost-model research project for the [LOOPer](https://ieeexplore.ieee.org/document/11282943)
+polyhedral autoscheduler. This repository contains the original Recursive-LSTM model,
+a transformation-sequence Transformer (ordered and orderless variants), and an
+order-agnostic XGBoost baseline.
+
+> **Research status:** The matched 5,000-training / 500-tuning / 500-held-out-program,
+> three-seed, 20-epoch CPU comparison is complete. The final frozen evaluation and
+> independent artifact audit passed. The final benchmark holdout was exposed in earlier
+> pilot evaluations, so results are comparative benchmark results—not fresh,
+> untouched-test generalization estimates.
+
+## Start here
+
+| If you want to… | Read |
+| --- | --- |
+| Understand the final study and its findings | [Final results](docs/duration_study_final_results.md) |
+| Find the documentation map and submission caveats | [Documentation index](docs/README.md) |
+| Reproduce the matched XGBoost experiment | [XGBoost experiment record](docs/xgboost_matched_5000_progress.md) |
+| Review the complete experiment chronology and recovery history | [Duration-study progress log](docs/duration_study_progress.md) |
+| Use the live C++ search interface | [Search-interface guide](looper_search_interface/README.md) |
+
+## Final matched-study snapshot
+
+All values are mean ± sample standard deviation across model seeds 42, 2026, and 15.
+Lower MAPE/regret is better; higher ranking and top-1 values are better.
+
+| Model | MAPE (%) ↓ | Spearman ↑ | nDCG ↑ | Top-1 optimal (%) ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| Ordered Transformer | **46.8658 ± 0.1185** | 0.5765 ± 0.0031 | 0.9083 ± 0.0009 | 9.93 ± 0.42 |
+| Orderless Transformer | 48.5115 ± 0.5768 | 0.5690 ± 0.0034 | 0.9066 ± 0.0003 | 8.93 ± 0.42 |
+| Recursive LSTM | 67.1056 ± 0.9515 | 0.2736 ± 0.0315 | 0.8304 ± 0.0062 | 4.40 ± 1.00 |
+| XGBoost | 75.8724 ± 0.2208 | **0.6384 ± 0.0034** | **0.9235 ± 0.0010** | **14.00 ± 1.11** |
+
+**Interpretation:** Ordered Transformer has the lowest mean MAPE. XGBoost has the strongest
+ranking metrics and top-1 schedule selection. There is no universal winner across
+objectives. The Recursive LSTM has substantially weaker ranking and highly skewed
+schedule-selection regret. The full metric tables, per-seed evidence, statistical
+protocol, and limitations are in the [final results record](docs/duration_study_final_results.md).
+
+**Evaluation caveat:** The 500-program / 57,750-schedule holdout was evaluated in
+historical five-epoch pilots for all architectures and seeds; Ordered Transformer seed 42
+was also evaluated in the earlier 20-epoch source run. Checkpoint selection in the final
+study used tuning data only, but the holdout is previously exposed. See the final results
+record for the full disclosure and recommended next step.
+
+## Project overview
+
+
 LOOPerCostModel is the learned cost model of the [LOOPer](https://ieeexplore.ieee.org/document/11282943)
 polyhedral autoscheduler. Given a program and a candidate sequence of loop
 transformations (a *schedule*), it predicts the **speedup** that schedule would achieve,
@@ -137,13 +187,9 @@ configs/default.yaml  Default configuration
 tests/test_smoke.py   End-to-end smoke test on the bundled slice
 ```
 
-## Expected results
+## Upstream paper reference (not this study's result)
 
-Trained on the full `pact25` split (100 epochs on an A100 80 GB, ~7 hours), the model
-reaches **27.8% MAPE**, **0.77 Spearman rank correlation**, and **0.96 nDCG** on the
-held-out validation programs, matching the numbers reported in the LOOPer paper. Short
-runs on small slices reproduce the trends — decreasing validation loss and nDCG well above
-a constant baseline — but not the absolute figures.
+These are the published reference figures for the original Recursive-LSTM model trained on the full `pact25` split (100 epochs on an A100 80 GB, approximately seven hours): **27.8% MAPE**, **0.77 Spearman rank correlation**, and **0.96 nDCG** on the paper's held-out validation programs. They are not results from the matched 5,000-program CPU study documented above.
 
 ## Transformation-sequence Transformer (research extension)
 
@@ -265,7 +311,7 @@ choices are defined in the workflow file. Each run uploads its metadata, audit r
 checkpoints, predictions, paired statistics, and split manifest as a GitHub Actions
 artifact.
 
-### Historical five-epoch 5,000-program matched pilot
+### Historical five-epoch 5,000-program matched pilot (not the final result)
 
 Three matched 5,000-program runs have completed successfully (model seeds 42, 2026, and 15). All use LOOPerSet revision `d97fc54`, dataset sampling seed 42, five epochs, and the same 5,000 training / 500 tuning / 500 held-out test programs. The three artifacts contain identical sets of 500 held-out test programs. Across the three seeds, the ordered Transformer outperformed the recursive LSTM on all reported mean metrics. The orderless Transformer showed similar MAPE and modestly stronger mean nDCG metrics, but not a uniform win across every ranking metric.
 
@@ -348,7 +394,7 @@ The completed CPU-only duration study compares Ordered Transformer, Orderless Tr
 
 The [final duration-study results and provenance record](docs/duration_study_final_results.md) contains the complete mean ± sample SD tables, per-seed checkpoint selection, artifact register, paired statistical protocol, LSTM regret analysis, reproducibility details, and the required previously-exposed-holdout disclosure.
 
-#### Pilot results
+#### Earlier pilot results (not the final four-model comparison)
 
 The following table reports mean and sample standard deviation across the three
 training seeds on the held-out test programs. The Transformer values are from the
