@@ -109,3 +109,20 @@ def test_rejects_wrong_split_seed(tmp_path):
     path.write_text(json.dumps(split))
     with pytest.raises(ValueError, match="split seed 314159"):
         verify(tmp_path)
+
+
+
+def test_valid_bundle_writes_complete_tree_checksum_manifest(tmp_path):
+    import hashlib
+
+    _bundle(tmp_path)
+    result = verify(tmp_path)
+    manifest = tmp_path / "SHA256SUMS"
+    assert manifest.is_file()
+    lines = [line for line in manifest.read_text().splitlines() if line.strip()]
+    assert len(lines) == 6
+    assert len(result["artifact_tree_sha256"]) == 6
+    for line in lines:
+        expected, relative = line.split(None, 1)
+        path = tmp_path / relative
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == expected
