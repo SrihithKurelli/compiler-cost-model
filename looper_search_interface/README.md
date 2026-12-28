@@ -8,6 +8,17 @@ reads one predicted speedup back from stdout.
 It is **self-contained**: it does not import the training repository. The only third-party
 dependencies are `torch`, `numpy`, and `sympy`.
 
+**Supported model scope:** this interface currently loads and serves the Recursive-LSTM
+`LOOPerCostModel` checkpoint format only. It is not a generic loader for the
+transformation-sequence Transformer or the XGBoost baseline. Those two models are
+included in the matched offline training/evaluation study; their checkpoints must not
+be passed to this entry point. Supporting them in the live C++ search protocol would
+require separate architecture-specific inference adapters and feature pipelines.
+
+The frozen duration-evaluation workflow smoke-tested this three-line search protocol
+with a real trained LSTM checkpoint. This verifies the LSTM bridge, not deployment of
+the Transformer or XGBoost models.
+
 ## Files
 
 | File | Role |
