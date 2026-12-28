@@ -30,21 +30,22 @@ jobs:
           python -m pip install --disable-pip-version-check \
             numpy==2.4.6 pandas==3.1.2 scipy==1.17.1
 
-      - name: Download immutable evaluation artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: duration-heldout-comparison-3-seeds-4-models
-          path: audit-input
-          repository: ${{ github.repository }}
-          run-id: 52237659416
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Download immutable evaluation ZIP and verify GitHub digest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p audit-input
+          curl --fail --location --silent --show-error \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/18026573899/zip" \
+            --output audit-input/duration-heldout-comparison-3-seeds-4-models.zip
+          echo "6a6d5b2ced37265389af742caa407049211af49cb3609b38934880b0a46dce72  audit-input/duration-heldout-comparison-3-seeds-4-models.zip" | sha256sum --check
 
       - name: Independently audit every result, identity, interval, and test
         run: |
-          ARTIFACT_ZIP="$(find audit-input -type f -name '*.zip' -print -quit)"
-          test -n "$ARTIFACT_ZIP"
           python scripts/audit_duration_evaluation_artifact.py \
-            --artifact "$ARTIFACT_ZIP" \
+            --artifact audit-input/duration-heldout-comparison-3-seeds-4-models.zip \
             --expected-sha256 6a6d5b2ced37265389af742caa407049211af49cb3609b38934880b0a46dce72 \
             --report duration-results-audit.json
 
