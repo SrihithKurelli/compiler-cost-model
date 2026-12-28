@@ -299,10 +299,9 @@ execution time and the schedule execution time, with the lower bound clipped at
 weight during training. Hyperparameters and early stopping are selected using the
 program-level tuning partition.
 
-#### Matched evaluation protocol
+#### Historical 1,000-program pilot protocol (not matched to the 5,000-program study)
 
-The XGBoost baseline uses the same program-disjoint training, tuning, and held-out
-test partitions as the matched Transformer experiment:
+The historical XGBoost pilot uses a smaller training set than the 5,000-program Transformer experiments. It shares the pinned LOOPerSet revision and split policy, but the training count differs and the retained artifact inventory does not establish exact program/schedule identity overlap with the 5,000-program test. It is therefore a historical cross-protocol pilot, not a matched head-to-head comparison:
 
 | Partition | Programs | Purpose |
 | --- | ---: | --- |
@@ -310,10 +309,7 @@ test partitions as the matched Transformer experiment:
 | Tuning | 500 | Select the number of boosting rounds |
 | Held-out test | 500 | Final evaluation only |
 
-The comparison uses common accepted schedules so that the models are evaluated on
-the same candidate schedules. The LOOPerSet source revision used by the experiment
-workflow is pinned to `d97fc54`. Three model seeds (`42`, `15`, and `2026`) are
-used with the same sampled programs and partitions.
+The old pilot uses common accepted schedules within its own 1,000/500/500 split. The LOOPerSet source revision is pinned to `d97fc54`; model seeds (`42`, `15`, and `2026`) share that pilot's sampled programs and partitions. Do not infer that those identities are identical to the 5,000-program study.
 
 Prepare the common accepted-schedule datasets using the repository's existing
 cleaning, compatibility, and matched-split scripts before running the baseline.
@@ -332,11 +328,9 @@ The output directory contains per-seed model files, predictions, per-program
 metrics, and summary files. `all_seed_summary.json` aggregates the results across
 the three seeds.
 
-#### Pilot results
+#### Historical cross-protocol pilot results (descriptive only)
 
-The following table reports mean and sample standard deviation across the three
-training seeds on the held-out test programs. The Transformer values are from the
-matched ordered-Transformer experiment.
+The following table preserves the previously reported means and sample standard deviations. The Ordered Transformer column comes from the 5,000-program five-epoch pilot, while XGBoost comes from the separate 1,000-training-program pilot. These are not a fair matched comparison; the training set sizes differ and exact test identity overlap has not been independently established. No original 1,000-program XGBoost artifact was present in the current Actions artifact inventory, so these historical numbers cannot be re-audited from a retained artifact.
 
 | Metric | Ordered Transformer | XGBoost feature baseline |
 | --- | ---: | ---: |
@@ -354,16 +348,31 @@ selection measures how often the model's highest-ranked schedule is actually the
 best candidate in the evaluated set. Lower mean regret indicates a smaller performance
 loss from selecting the model's top-ranked schedule instead of the optimal candidate.
 
-In this pilot, the ordered Transformer achieves lower MAPE, while XGBoost achieves
-better ranking metrics and top-1 optimal selection on the sampled held-out programs.
-This illustrates that numerical prediction accuracy and schedule-ranking quality are
-different objectives: a model can be less accurate in its predicted speedup values
-while still ranking candidate schedules more effectively.
+In this historical cross-protocol comparison, the reported XGBoost run has stronger ranking metrics but the Transformer has lower MAPE. Because the training-set sizes and exact identity overlap differ or are unverified, this is descriptive historical context only and must not be used to claim relative model superiority. Numerical prediction accuracy and schedule ranking are distinct objectives.
 
 These results should be interpreted as **pilot evidence**, not proof that either
 approach is universally better. The evaluation uses 500 held-out programs and three
 training seeds. Broader claims require larger and more diverse held-out evaluations,
 and paired statistical analysis should be considered when comparing models.
+
+
+#### Matched 5,000-program XGBoost baseline
+
+A separate matched CPU-only baseline has now completed on the exact immutable 5,000/500/500 common datasets used by the 20-epoch neural duration study. It uses model seeds 42, 2026, and 15, 252 handcrafted features, program-balanced training weights, and tuning-only early stopping (2,000-round ceiling, 100-round patience). All three seeds selected a best iteration before the ceiling.
+
+| Metric | XGBoost mean ± sample SD |
+| --- | ---: |
+| MAPE (%) ↓ | 75.8724 ± 0.2208 |
+| Spearman ↑ | 0.6384 ± 0.0034 |
+| nDCG ↑ | 0.9235 ± 0.0010 |
+| nDCG@5 ↑ | 0.7716 ± 0.0026 |
+| nDCG@1 ↑ | 0.7298 ± 0.0048 |
+| Top-1 optimal (%) ↑ | 14.0 ± 1.1 |
+| Mean regret (%) ↓ | 96.91 ± 8.38 |
+| Median regret (%) ↓ | 24.61 ± 1.48 |
+| P90 regret (%) ↓ | 185.25 ± 7.78 |
+
+Run [#52131160973](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52131160973), artifact [#17985047007](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52131160973/artifacts/17985047007). ZIP SHA-256: `9bbfa5cea30bf3109fdc59d491deb1ccbb11cd77fce5dfb0e6a61fbb7f5b1c1a`. All 19 internal checksums and the split identity manifest were verified. The 500-program holdout was evaluated in historical five-epoch pilots, so these are results on a previously exposed benchmark holdout, not fresh generalization estimates. The full four-model paired comparison is pending the frozen neural-checkpoint evaluation.
 
 ### Tests
 
