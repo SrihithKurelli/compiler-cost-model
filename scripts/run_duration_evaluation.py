@@ -280,8 +280,12 @@ def _evaluate_neural(artifact_root, data_root, output_root, source_integrity, ex
     return results, audits
 
 
-def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_keys):
+def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_keys, test_path):
+    from scripts.train_xgboost_baseline import FEATURE_NAMES, calculate_metrics, load_split
+
     root = Path(xgb_root)
+    X_test, test_frame = load_split(test_path)
+    dtest = None
     metadata = json.loads((root / "run_metadata.json").read_text())
     expected = {
         "source_run_id": 52015137615,
@@ -387,11 +391,63 @@ def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_ke
         booster.load_model(model_path)
         if booster.num_boosted_rounds() < int(summary["best_iteration"]) + 1:
             raise ValueError(f"XGBoost seed {seed} model has fewer trees than its selected iteration")
+        if dtest is None:
+            dtest = xgb.DMatrix(X_test, feature_names=FEATURE_NAMES)
+        prediction_log = booster.predict(
+            dtest, iteration_range=(0, int(summary["best_iteration"]) + 1)
+        )
+        recomputed = test_frame.copy()
+        recomputed["prediction"] = np.exp(np.clip(prediction_log, -20, 20))
+        recomputed["ape"] = (
+            np.abs(recomputed["speedup"].to_numpy() - recomputed["prediction"].to_numpy())
+            / (recomputed["speedup"].to_numpy() + 1e-5) * 100.0
+        )
+        _, recomputed_metrics = calculate_metrics(recomputed)
+
+        archived_predictions = pd.read_csv(predictions_path)
+        if len(archived_predictions) != len(recomputed):
+            raise ValueError(f"XGBoost seed {seed} archived prediction row count mismatch")
+        if not archived_predictions["program_name"].astype(str).equals(
+            recomputed["program_name"].astype(str).reset_index(drop=True)
+        ):
+            raise ValueError(f"XGBoost seed {seed} archived prediction program/order mismatch")
+        for column in ("speedup", "execution_time", "prediction", "ape"):
+            if column not in archived_predictions or not np.allclose(
+                archived_predictions[column].to_numpy(dtype=float),
+                recomputed[column].to_numpy(dtype=float),
+                rtol=1e-6, atol=1e-7, equal_nan=True,
+            ):
+                raise ValueError(f"XGBoost seed {seed} archived {column} differs from saved-model replay")
+
+        stored_metrics = pd.read_csv(metrics_path).sort_values("program_name").reset_index(drop=True)
+        recomputed_metrics = recomputed_metrics.sort_values("program_name").reset_index(drop=True)
+        if not stored_metrics["program_name"].astype(str).equals(
+            recomputed_metrics["program_name"].astype(str)
+        ):
+            raise ValueError(f"XGBoost seed {seed} stored program metrics identity mismatch")
+        metric_columns = [
+            "mape", "spearman", "ndcg", "ndcg_at_5", "ndcg_at_1",
+            "top1_optimal", "regret_percent",
+        ]
+        for column in metric_columns:
+            if not np.allclose(
+                stored_metrics[column].to_numpy(dtype=float),
+                recomputed_metrics[column].to_numpy(dtype=float),
+                rtol=1e-6, atol=1e-7, equal_nan=True,
+            ):
+                raise ValueError(f"XGBoost seed {seed} stored {column} differs from saved-model replay")
+
+        identity_predictions_path = (
+            Path(output_root) / "xgboost" / f"seed{seed}" /
+            "xgboost_predictions_with_schedule_identity.csv"
+        )
+        identity_predictions_path.parent.mkdir(parents=True, exist_ok=True)
+        recomputed.to_csv(identity_predictions_path, index=False)
+        _validate_schedule_identity(
+            identity_predictions_path, expected_schedule_keys, f"XGBoost seed {seed}"
+        )
         model_summary, intervals, metrics_frame = _summary_from_program_metrics(
             metrics_path, seed=271828 + seed,
-        )
-        prediction_rows = _validate_schedule_identity(
-            predictions_path, expected_schedule_keys, f"XGBoost seed {seed}"
         )
         report = {
             "model": LABELS["xgboost"],
@@ -405,7 +461,7 @@ def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_ke
             "metrics": model_summary,
             "bootstrap_95_ci": intervals,
             "program_metrics_path": str(metrics_path),
-            "predictions_path": str(predictions_path),
+            "predictions_path": str(identity_predictions_path),
         }
         report_path = Path(output_root) / "xgboost" / f"seed{seed}" / "summary.json"
         report_path.parent.mkdir(parents=True, exist_ok=True)
@@ -487,7 +543,9 @@ def main():
         expected_schedule_keys,
     )
     xgb = _audit_xgboost(
-        args.xgboost_artifact_root, source_integrity, output, expected_schedule_keys
+        args.xgboost_artifact_root, source_integrity, output,
+        expected_schedule_keys,
+        Path(args.data_root) / "looperset_validation_test_common_seed42.jsonl.gz",
     )
     combined = {**neural, **xgb}
     program_sets = [value["programs"] for value in combined.values()]
