@@ -41,6 +41,55 @@ jobs:
           python -m pip freeze > "${OUTPUT_DIR}/environment.txt"
           python -c "import torch; assert torch.__version__ == '2.16.0+cpu', torch.__version__"
 
+      - name: Verify pinned GitHub artifact identities and digests
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GITHUB_TOKEN"]
+          expected = {
+              17950658034: ("looperset-matched-comparison-run-52015137615", "sha256:835a37e23bbc319463075ca3cbf9932a07543475fbd3ad7d9f0b47362691e71b"),
+              17959454596: ("duration-lstm-seed42-5000-20epochs", "sha256:dffe2f844d85dd33337e8dcf3d9605c03d642d8e4b5e1f60da868041d8bebb14"),
+              17957186814: ("duration-orderless-seed42-5000-20epochs", "sha256:5b6e9071bc822915ed190e5b02440a6e201b2cf7a0e287ff0184bb6487a4b708"),
+              17975895339: ("duration-lstm-seed2026-5000-20epochs", "sha256:425cc382df7ca6920e99ab756a5c755f527d6d0d53967dd4842a9182a0c21e27"),
+              17975619797: ("duration-ordered-seed15-5000-20epochs", "sha256:1c27fd5db10832c5beb965244de4ab99457d0fb740ba9f3210774dc234982338"),
+              17976403961: ("duration-ordered-seed2026-5000-20epochs", "sha256:988b3b7ded6e306fa2ce1c88e0d6a4f75d8bbfb7fc4ca8931301ba07bd2fef07"),
+              17974708112: ("duration-orderless-seed15-5000-20epochs", "sha256:1392625d2302a735489b8b4a076ebec1554238e67ee1ea314b59b9114a9fc35f"),
+              17974867319: ("duration-orderless-seed2026-5000-20epochs", "sha256:f0024af0ea16d2d548e63465cb9b1bbccfcb575bb0aef09383d9e0317738556d"),
+              18013715706: ("duration-lstm-seed15-5000-20epochs", "sha256:54c2f94225842c4232d940e04cfa23c597ea83ee67fc33474bce728d5762512f"),
+              17985047007: ("xgboost-matched-5000-final-seeds-42-2026-15", "sha256:9bbfa5cea30bf3109fdc59d491deb1ccbb11cd77fce5dfb0e6a61fbb7f5b1c1a"),
+          }
+          for artifact_id, (expected_name, expected_digest) in expected.items():
+              url = f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact_id}"
+              request = urllib.request.Request(
+                  url,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  },
+              )
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  artifact = json.load(response)
+              if artifact.get("id") != artifact_id:
+                  raise SystemExit(f"Artifact ID mismatch: {artifact_id}")
+              if artifact.get("name") != expected_name:
+                  raise SystemExit(f"Artifact name mismatch for {artifact_id}")
+              if artifact.get("expired"):
+                  raise SystemExit(f"Artifact {artifact_id} has expired")
+              if artifact.get("digest") != expected_digest:
+                  raise SystemExit(
+                      f"Artifact digest mismatch for {artifact_id}: "
+                      f"{artifact.get('digest')} != {expected_digest}"
+                  )
+              print(f"verified artifact {artifact_id}: {expected_name}")
+          PY
+
       - name: Download immutable common-data source
         uses: actions/download-artifact@v4
         with:
