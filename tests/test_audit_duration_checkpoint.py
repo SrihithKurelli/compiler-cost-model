@@ -94,7 +94,7 @@ def test_lstm_tie_uses_last_minimum_and_validates_log(tmp_path):
     _source(source)
     log = tmp_path / "training.log"
     log.write_text(
-        "Training complete in 1m; best program-weighted val MAPE 1.0000\n"
+        "Training complete in 1m; best program-weighted val MAPE 10.0000\n"
         "Best checkpoint: work/best_lstm.pt\n"
     )
     _write_checksums(tmp_path)
