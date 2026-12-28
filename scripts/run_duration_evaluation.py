@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.audit_duration_checkpoint import audit_checkpoint
+from scripts.audit_duration_checkpoint import _audit_internal_checksums, audit_checkpoint
 from scripts.compare_paired_metrics import METRICS, paired_comparison
 
 
@@ -325,30 +325,7 @@ def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_ke
         ]:
             raise ValueError(f"XGBoost {split} split file hash mismatch")
 
-    sums_path = root / "SHA256SUMS"
-    if not sums_path.is_file():
-        raise FileNotFoundError("XGBoost artifact is missing SHA256SUMS")
-    files = [path for path in root.rglob("*") if path.is_file()]
-    checked = 0
-    for line in sums_path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        expected_hash, relative = line.split(None, 1)
-        relative_parts = Path(relative.strip().lstrip("*")).parts
-        candidates = ["/".join(relative_parts[index:]) for index in range(len(relative_parts))]
-        matches = [
-            path for path in files
-            if path != sums_path and path.relative_to(root).as_posix() in candidates
-        ]
-        if len(matches) != 1:
-            raise ValueError(f"Cannot resolve XGBoost checksum path: {relative}")
-        from hashlib import sha256
-        digest = sha256(matches[0].read_bytes()).hexdigest()
-        if digest != expected_hash:
-            raise ValueError(f"XGBoost artifact checksum mismatch: {matches[0]}")
-        checked += 1
-    if checked < 10:
-        raise ValueError(f"Too few XGBoost artifact files checksummed: {checked}")
+    checksum_audit = _audit_internal_checksums(root)
 
     all_seed_summary = json.loads((root / "all_seed_summary.json").read_text())
     if all_seed_summary.get("heldout_test_used_for_selection") is not False:
@@ -454,6 +431,7 @@ def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_ke
             "architecture": "xgboost",
             "model_seed": seed,
             "dataset_sampling_seed": 42,
+            "internal_checksums": checksum_audit,
             "heldout_test_exposure": "previously_evaluated_in_5_epoch_pilot",
             "schedule_identity_verified": True,
             "selected_iteration": summary["best_iteration"],
