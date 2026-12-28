@@ -1,0 +1,1 @@
+Trigger frozen 20-epoch duration evaluation after exact-head CI and independent artifact-integrity audit. CPU-only; immutable source and checkpoint artifact IDs/digests are pinned in the workflow.
