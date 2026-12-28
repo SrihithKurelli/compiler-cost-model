@@ -342,6 +342,12 @@ Two later experiments use the immutable common source artifact (LOOPerSet revisi
 
 These 5,000-program runs use the same previously exposed fixed holdout described in the duration-study disclosure. Results are comparable on the requested identities but are not fresh unbiased generalization estimates.
 
+#### Final 20-epoch, three-seed, four-model comparison
+
+The completed CPU-only duration study compares Ordered Transformer, Orderless Transformer, Recursive LSTM, and the matched XGBoost baseline on the same 5,000/500/500 program split. Across three seeds, Ordered Transformer has the lowest mean MAPE (46.8658% ± 0.1185 sample SD); XGBoost has the strongest mean ranking metrics and top-1 optimal selection (14.00% ± 1.11%). The LSTM has substantially weaker ranking and very high, skewed schedule-selection regret. These are different objectives, so the result is not a universal win for one model.
+
+The [final duration-study results and provenance record](docs/duration_study_final_results.md) contains the complete mean ± sample SD tables, per-seed checkpoint selection, artifact register, paired statistical protocol, LSTM regret analysis, reproducibility details, and the required previously-exposed-holdout disclosure.
+
 #### Pilot results
 
 The following table reports mean and sample standard deviation across the three
