@@ -1,6 +1,6 @@
 # Matched 5,000-program duration study — progress and artifact audit
 
-Last audited: 2026-12-27 UTC. This is an evidence log, not a final results report.
+Last audited: 2026-12-28 UTC. This is an evidence log, not a final results report.
 
 ## Immutable data source
 
@@ -126,10 +126,22 @@ The original LSTM seed-15 retry (run `52133677901`, attempt 4, job `161330223866
 
 The recovery test workflow `52186859875`, job `161377149350`, completed successfully. GitHub job steps show unit tests, the original LSTM baseline smoke test, and Python module compilation all passed.
 
-The corrected LSTM seed-15 run is `52186854825`, job `161377132948`. At the latest retrieved log (2026-12-28 00:56 UTC / 09:56 JST), the training process was on epoch 14 [train], at 2,749/2,871 batches in the retrieved tail. The job remained in progress; preservation, 20-epoch verification, provenance, checksums, and artifact upload were pending. No artifact had been uploaded at the latest artifact query. This run is not counted as complete.
+The corrected LSTM seed-15 run `52186854825`, job `161377132948`, completed successfully on 2026-12-28 at 01:34:38 UTC. All workflow steps passed: CPU dependency installation, immutable source download, split-invariant verification, 20-epoch training, checkpoint/history preservation, output verification, provenance recording, checksum generation, and artifact upload. GitHub artifact `18013715706` (`duration-lstm-seed15-5000-20epochs`) is present, unexpired, 8,561,526 bytes, with GitHub SHA-256 `54c2f94225842c4232d940e04cfa23c597ea83ee67fc33474bce728d5762512f`. Independent download reproduced that exact outer digest. All seven non-manifest internal checksums verify. Metadata records LSTM seed 15, CPU, 5,000/500/500 programs, 629,951/60,367/57,750 schedules, source run/artifact `52015137615`/`17950658034`, revision `d97fc54`, sampling seed 42, split seed 314159, Python 3.11.18, and PyTorch 2.16.0+cpu. The 20-epoch history selects epoch 18 by tuning program-weighted MAPE 68.8720%; the state-dict-only checkpoint has 46 finite tensors. As expected for this LSTM checkpoint format, the selected epoch is inferred from history and the training loop rather than embedded in the state dict. The full training log includes completion and checkpoint-path markers. The artifact is now counted as complete.
 
 A frozen-evaluation workflow defect was found during review: its seed-15 LSTM download still referenced failed run `52095786361`. The workflow was corrected in commit `34ef7847a57567d2e584b85fabd7449e72725469` to download from run `52186854825`; the artifact name remains `duration-lstm-seed15-5000-20epochs`. The evaluation must not be triggered until this run has successfully uploaded a fully audited artifact.
 
 The README's XGBoost section previously labelled the historical 1,000-training-program protocol as the matched evaluation protocol. Commit `1b272d8829ec1fffa632738ee925eec6850a8d9a` now explicitly separates that historical 1,000-program experiment from the cap-limited 1,000-round matched 5,000-program pilot (run `52129493072` / artifact `17983648654`) and the final matched 5,000-program 2,000-round run (run `52131160973` / artifact `17985047007`). Historical tables and commands are retained.
 
 No evaluation run, merge, or main-branch write was initiated. Exact PR-head CI and full research acceptance remain outstanding.
+
+
+## Follow-up verification — 2026-12-28 01:40 UTC
+
+- Downloaded artifact `18013715706` from successful run `52186854825`; independently computed outer ZIP SHA-256 `54c2f94225842c4232d940e04cfa23c597ea83ee67fc33474bce728d5762512f`, matching GitHub's artifact digest.
+- Independently verified all seven payload checksums listed in `SHA256SUMS`; verified 20 history rows for epochs 1–20 and selected epoch 18 at 68.8720% tuning program-weighted MAPE; verified the 46-tensor LSTM state dict is finite.
+- Confirmed source provenance and split counts match the immutable common-data source manifest: revision `d97fc54`, sampling seed 42, split seed 314159, 5,000/500/500 programs and 629,951/60,367/57,750 schedules, CPU-only.
+- PR #15 remains open/draft at head `a81d0bf7318d72ae2c6dff17d21c245950350998`; exact-head Python test run `52200684526` completed successfully (job `161421524177`; unit tests, original LSTM smoke test, and compileall all passed). The recovery test run `52186859875` also passed.
+- PR #16 remains open/draft at head `cb25b080502ff4e2c3ea4c38b39bd78580a21432`; its exact-head Python test run `52133009822` remains successful. No reviews, inline comments, or conversation comments were returned for PR #15 in the latest API checks.
+- The held-out evaluation workflow now points to the completed LSTM seed-15 run `52186854825`. It has not been triggered. Before triggering, complete a deeper audit of prediction-level schedule identity matching, XGBoost archive identity/checksum semantics, and evaluation/report aggregation. The fixed holdout remains previously exposed and must not be described as untouched.
+
+No evaluation run, merge, main-branch write, artifact deletion, or GPU work was initiated in this update.
