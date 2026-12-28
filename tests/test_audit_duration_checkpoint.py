@@ -93,7 +93,10 @@ def test_lstm_tie_uses_last_minimum_and_validates_log(tmp_path):
     source = tmp_path / "source_integrity.json"
     _source(source)
     log = tmp_path / "training.log"
-    log.write_text("Training complete\nBest checkpoint: best_lstm.pt\n")
+    log.write_text(
+        "Training complete in 1m; best program-weighted val MAPE 1.0000\n"
+        "Best checkpoint: work/best_lstm.pt\n"
+    )
     _write_checksums(tmp_path)
     result = audit_checkpoint(
         tmp_path, history_path, checkpoint_path, source, "lstm", 2026, log,
