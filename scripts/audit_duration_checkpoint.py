@@ -4,7 +4,8 @@ import argparse
 import hashlib
 import json
 import math
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 import torch
@@ -33,33 +34,92 @@ def _load_history(path):
 
 
 def _audit_internal_checksums(artifact_dir):
-    sums_path = Path(artifact_dir) / "SHA256SUMS"
+    """Fail closed unless SHA256SUMS covers every regular artifact file exactly once."""
+    root = Path(artifact_dir).resolve()
+    sums_path = root / "SHA256SUMS"
     if not sums_path.is_file():
-        return {"present": False, "valid": None, "self_entry_present": False, "checked_files": 0}
-    files = [p for p in Path(artifact_dir).rglob("*") if p.is_file()]
-    self_entry = False
-    checked = 0
-    for line in sums_path.read_text(encoding="utf-8").splitlines():
+        raise FileNotFoundError(f"Artifact is missing required checksum manifest: {sums_path}")
+    if sums_path.is_symlink():
+        raise ValueError("Checksum manifest must not be a symlink")
+
+    entries = {}
+    for line_number, line in enumerate(sums_path.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             continue
-        expected, relative = line.split(None, 1)
-        relative = relative.strip().lstrip("*")
-        basename = Path(relative).name
-        if basename == "SHA256SUMS":
-            self_entry = True
-            continue
-        matches = [path for path in files if path.name == basename]
+        match = re.fullmatch(r"([0-9a-fA-F]{64})[ \t]+[*]?(.+?)", line)
+        if match is None:
+            raise ValueError(f"Malformed SHA256SUMS entry on line {line_number}")
+        expected, raw_path = match.groups()
+        raw_path = raw_path.strip()
+        relative = PurePosixPath(raw_path.replace("\\", "/"))
+        if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
+            raise ValueError(f"Unsafe checksum path on line {line_number}: {raw_path}")
+        if relative.as_posix() == "SHA256SUMS":
+            raise ValueError("SHA256SUMS must not contain a self-checksum entry")
+        key = relative.as_posix()
+        if key in entries:
+            raise ValueError(f"Duplicate checksum manifest entry: {key}")
+        entries[key] = expected.lower()
+
+    if not entries:
+        raise ValueError("Checksum manifest is empty")
+
+    artifact_files = []
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Artifact contains an unsupported symlink: {path.relative_to(root)}")
+        if path.is_file() and path != sums_path:
+            artifact_files.append(path)
+
+    resolved = {}
+    for relative, expected in entries.items():
+        exact = root / Path(*PurePosixPath(relative).parts)
+        if exact.is_file():
+            candidate = exact.resolve()
+            if root not in candidate.parents:
+                raise ValueError(f"Checksum path escapes artifact directory: {relative}")
+            matches = [candidate]
+        else:
+            suffix = PurePosixPath(relative).parts
+            matches = [
+                path.resolve() for path in artifact_files
+                if tuple(path.relative_to(root).parts[-len(suffix):]) == suffix
+            ]
         if len(matches) != 1:
-            raise ValueError(f"Cannot resolve checksum path uniquely: {relative}")
-        actual = _sha256(matches[0])
-        if actual != expected:
-            raise ValueError(f"Checksum mismatch for {matches[0]}")
-        checked += 1
+            raise ValueError(
+                f"Checksum path must resolve to exactly one artifact file: "
+                f"{relative} (matches={len(matches)})"
+            )
+        path = matches[0]
+        if path in resolved:
+            raise ValueError(f"Multiple checksum entries resolve to the same file: {relative}")
+        resolved[path] = relative
+        if _sha256(path) != expected:
+            raise ValueError(f"Checksum mismatch for {path.relative_to(root)}")
+
+    uncovered = sorted(
+        path.relative_to(root).as_posix()
+        for path in artifact_files
+        if path.resolve() not in resolved
+    )
+    if uncovered:
+        raise ValueError(
+            "Checksum manifest does not cover every artifact file; "
+            f"uncovered={uncovered[:10]}, total={len(uncovered)}"
+        )
+    if len(resolved) != len(artifact_files):
+        raise ValueError(
+            f"Checksum coverage mismatch: checked={len(resolved)}, "
+            f"artifact_files={len(artifact_files)}"
+        )
     return {
         "present": True,
         "valid": True,
-        "self_entry_present": self_entry,
-        "checked_files": checked,
+        "self_entry_present": False,
+        "checked_files": len(resolved),
+        "covered_files": len(resolved),
+        "uncovered_files": 0,
+        "manifest_sha256": _sha256(sums_path),
     }
 
 
