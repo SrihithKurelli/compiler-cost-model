@@ -197,3 +197,13 @@ def test_checksum_audit_reports_complete_coverage(tmp_path):
     assert result["checked_files"] == 2
     assert result["covered_files"] == 2
     assert result["uncovered_files"] == 0
+
+
+def test_checksum_audit_reports_but_does_not_trust_self_entry(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    _write_checksums(tmp_path)
+    manifest = (tmp_path / "SHA256SUMS").read_text()
+    (tmp_path / "SHA256SUMS").write_text(manifest + "0" * 64 + "  SHA256SUMS\n")
+    result = _audit_internal_checksums(tmp_path)
+    assert result["self_entry_present"] is True
+    assert result["checked_files"] == 1
