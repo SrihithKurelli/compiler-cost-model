@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Audit frozen duration checkpoints, evaluate the exposed holdout, and compare models."""
 import argparse
+import gzip
 import itertools
 import json
 import math
@@ -45,6 +46,61 @@ LABELS = {
     "lstm": "Recursive LSTM",
     "xgboost": "XGBoost",
 }
+
+
+def _load_expected_schedule_keys(test_path):
+    """Load stable (program_name, schedule_index) identities from the frozen split."""
+    expected = set()
+    programs = set()
+    with gzip.open(test_path, "rt", encoding="utf-8") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            program = json.loads(line)
+            name = str(program["program_name"])
+            programs.add(name)
+            for schedule_index, _ in enumerate(program["schedules_list"]):
+                key = (name, int(schedule_index))
+                if key in expected:
+                    raise ValueError(f"Duplicate schedule identity in frozen test split: {key}")
+                expected.add(key)
+    if len(programs) != 500 or len(expected) != 57750:
+        raise ValueError(
+            "Frozen test split identity counts differ from protocol: "
+            f"programs={len(programs)}, schedules={len(expected)}"
+        )
+    return expected
+
+
+def _validate_schedule_identity(predictions_path, expected_keys, model_label):
+    """Require exact schedule-level identity equality, not merely equal row counts."""
+    frame = pd.read_csv(predictions_path)
+    required = {"program_name", "schedule_index"}
+    missing = required - set(frame.columns)
+    if missing:
+        raise ValueError(f"{model_label} predictions lack identity columns: {sorted(missing)}")
+    indices = pd.to_numeric(frame["schedule_index"], errors="raise")
+    numeric_indices = indices.to_numpy(dtype=float)
+    if not np.isfinite(numeric_indices).all():
+        raise ValueError(f"{model_label} predictions contain non-finite schedule indices")
+    if not np.equal(numeric_indices, np.floor(numeric_indices)).all():
+        raise ValueError(f"{model_label} predictions contain non-integer schedule indices")
+    frame = frame[["program_name", "schedule_index"]].copy()
+    frame["program_name"] = frame["program_name"].astype(str)
+    frame["schedule_index"] = indices.astype(int)
+    if frame.duplicated().any():
+        duplicates = frame.loc[frame.duplicated(keep=False)].head(5).to_dict("records")
+        raise ValueError(f"{model_label} predictions contain duplicate schedule identities: {duplicates}")
+    actual = set(zip(frame["program_name"], frame["schedule_index"]))
+    if actual != expected_keys:
+        missing_keys = sorted(expected_keys - actual)[:5]
+        extra_keys = sorted(actual - expected_keys)[:5]
+        raise ValueError(
+            f"{model_label} schedule identities differ from frozen test split; "
+            f"missing_examples={missing_keys}, extra_examples={extra_keys}, "
+            f"expected={len(expected_keys)}, actual={len(actual)}"
+        )
+    return len(actual)
 
 
 def _summary_from_program_metrics(path, n_bootstrap=2000, seed=314159):
@@ -127,7 +183,7 @@ def _run(command, log_path, env=None):
         )
 
 
-def _evaluate_neural(artifact_root, data_root, output_root, source_integrity):
+def _evaluate_neural(artifact_root, data_root, output_root, source_integrity, expected_schedule_keys):
     results = {}
     audits = []
     test_path = Path(data_root) / "looperset_validation_test_common_seed42.jsonl.gz"
@@ -186,9 +242,9 @@ def _evaluate_neural(artifact_root, data_root, output_root, source_integrity):
         summary, intervals, metrics_frame = _summary_from_program_metrics(
             metrics_path, seed=314159 + model_seed,
         )
-        prediction_rows = sum(1 for _ in predictions_path.open(encoding="utf-8")) - 1
-        if prediction_rows != 57750:
-            raise ValueError(f"Expected 57,750 schedule predictions for {key}, got {prediction_rows}")
+        prediction_rows = _validate_schedule_identity(
+            predictions_path, expected_schedule_keys, f"{architecture} seed {model_seed}"
+        )
         exposure = "previously_evaluated_in_5_epoch_pilot"
         if key == ("ordered_transformer", 42):
             exposure = "previously_evaluated_in_5_epoch_pilot_and_20_epoch_source_run"
@@ -202,6 +258,7 @@ def _evaluate_neural(artifact_root, data_root, output_root, source_integrity):
             "tuning_programs": 500,
             "heldout_test_programs": 500,
             "heldout_test_schedules": 57750,
+            "schedule_identity_verified": True,
             "heldout_test_exposure": exposure,
             "checkpoint_audit": str(audit_path),
             "checkpoint_sha256": audit["checkpoint_sha256"],
@@ -223,7 +280,7 @@ def _evaluate_neural(artifact_root, data_root, output_root, source_integrity):
     return results, audits
 
 
-def _audit_xgboost(xgb_root, source_integrity, output_root):
+def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_keys):
     root = Path(xgb_root)
     metadata = json.loads((root / "run_metadata.json").read_text())
     expected = {
@@ -333,15 +390,16 @@ def _audit_xgboost(xgb_root, source_integrity, output_root):
         model_summary, intervals, metrics_frame = _summary_from_program_metrics(
             metrics_path, seed=271828 + seed,
         )
-        prediction_rows = sum(1 for _ in predictions_path.open(encoding="utf-8")) - 1
-        if prediction_rows != 57750:
-            raise ValueError(f"XGBoost seed {seed} has {prediction_rows} test predictions")
+        prediction_rows = _validate_schedule_identity(
+            predictions_path, expected_schedule_keys, f"XGBoost seed {seed}"
+        )
         report = {
             "model": LABELS["xgboost"],
             "architecture": "xgboost",
             "model_seed": seed,
             "dataset_sampling_seed": 42,
             "heldout_test_exposure": "previously_evaluated_in_5_epoch_pilot",
+            "schedule_identity_verified": True,
             "selected_iteration": summary["best_iteration"],
             "best_tuning_program_mape": summary["best_tuning_program_weighted_mape"],
             "metrics": model_summary,
@@ -421,10 +479,16 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
 
     source_integrity = json.loads(Path(args.source_integrity).read_text())
+    expected_schedule_keys = _load_expected_schedule_keys(
+        Path(args.data_root) / "looperset_validation_test_common_seed42.jsonl.gz"
+    )
     neural, audits = _evaluate_neural(
         args.artifact_root, args.data_root, output, args.source_integrity,
+        expected_schedule_keys,
     )
-    xgb = _audit_xgboost(args.xgboost_artifact_root, source_integrity, output)
+    xgb = _audit_xgboost(
+        args.xgboost_artifact_root, source_integrity, output, expected_schedule_keys
+    )
     combined = {**neural, **xgb}
     program_sets = [value["programs"] for value in combined.values()]
     if not program_sets or any(names != program_sets[0] for names in program_sets[1:]):
