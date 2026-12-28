@@ -83,7 +83,7 @@ def verify(root: Path) -> dict:
             artifact_tree_hashes[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
     manifest_path = root / "SHA256SUMS"
     manifest_path.write_text(
-        "".join(f"{digest}  {relative}\\n" for relative, digest in artifact_tree_hashes.items()),
+        "".join(f"{digest}  {relative}\n" for relative, digest in artifact_tree_hashes.items()),
         encoding="utf-8",
     )
     return {
