@@ -8,7 +8,9 @@ from scripts.run_duration_evaluation import (
     LABELS,
     PRIMARY,
     _holm_adjust,
+    _load_expected_schedule_keys,
     _summary_from_program_metrics,
+    _validate_schedule_identity,
 )
 
 
@@ -76,3 +78,49 @@ def test_holm_adjustment_is_monotone_and_bounded(tmp_path):
         for _, report in pairs
     )
     assert [value[1] for value in ordered] == sorted(value[1] for value in ordered)
+
+
+
+def test_schedule_identity_validator_requires_exact_keys_and_rejects_duplicates(tmp_path):
+    expected = {("program_a", 0), ("program_a", 1), ("program_b", 0)}
+    path = tmp_path / "predictions.csv"
+    pd.DataFrame({
+        "program_name": ["program_a", "program_a", "program_b"],
+        "schedule_index": [0, 1, 0],
+        "prediction": [1.0, 2.0, 3.0],
+    }).to_csv(path, index=False)
+    assert _validate_schedule_identity(path, expected, "test model") == 3
+
+    pd.DataFrame({
+        "program_name": ["program_a", "program_a", "program_b"],
+        "schedule_index": [0, 0, 0],
+    }).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="duplicate schedule identities"):
+        _validate_schedule_identity(path, expected, "test model")
+
+
+def test_schedule_identity_validator_rejects_same_count_wrong_schedule(tmp_path):
+    expected = {("program_a", 0), ("program_a", 1), ("program_b", 0)}
+    path = tmp_path / "predictions.csv"
+    pd.DataFrame({
+        "program_name": ["program_a", "program_a", "program_b"],
+        "schedule_index": [0, 2, 0],
+    }).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="schedule identities differ"):
+        _validate_schedule_identity(path, expected, "test model")
+
+
+def test_load_expected_schedule_keys_from_frozen_jsonl_gz(tmp_path):
+    import gzip
+
+    path = tmp_path / "test.jsonl.gz"
+    with gzip.open(path, "wt", encoding="utf-8") as stream:
+        for program_index in range(500):
+            stream.write(json.dumps({
+                "program_name": f"program_{program_index}",
+                "schedules_list": [{"id": 0}] * 115,
+            }) + "\n")
+    keys = _load_expected_schedule_keys(path)
+    assert len(keys) == 57750
+    assert ("program_0", 0) in keys
+    assert ("program_499", 114) in keys
