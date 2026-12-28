@@ -41,8 +41,10 @@ jobs:
 
       - name: Independently audit every result, identity, interval, and test
         run: |
+          ARTIFACT_ZIP="$(find audit-input -type f -name '*.zip' -print -quit)"
+          test -n "$ARTIFACT_ZIP"
           python scripts/audit_duration_evaluation_artifact.py \
-            --artifact audit-input/duration-heldout-comparison-3-seeds-4-models.zip \
+            --artifact "$ARTIFACT_ZIP" \
             --expected-sha256 6a6d5b2ced37265389af742caa407049211af49cb3609b38934880b0a46dce72 \
             --report duration-results-audit.json
 
