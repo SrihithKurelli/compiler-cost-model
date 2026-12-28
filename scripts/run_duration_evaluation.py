@@ -72,6 +72,25 @@ def _load_expected_schedule_keys(test_path):
     return expected
 
 
+def _validate_program_identity(metrics_frame, expected_programs, model_label):
+    """Require program-level metrics to cover the exact frozen test program set."""
+    if "program_name" not in metrics_frame:
+        raise ValueError(f"{model_label} metrics lack program_name")
+    names = metrics_frame["program_name"].astype(str)
+    if names.duplicated().any():
+        raise ValueError(f"{model_label} metrics contain duplicate program identities")
+    actual = set(names)
+    if actual != expected_programs:
+        missing = sorted(expected_programs - actual)[:5]
+        extra = sorted(actual - expected_programs)[:5]
+        raise ValueError(
+            f"{model_label} program identities differ from frozen test split; "
+            f"missing_examples={missing}, extra_examples={extra}, "
+            f"expected={len(expected_programs)}, actual={len(actual)}"
+        )
+    return len(actual)
+
+
 def _validate_schedule_identity(predictions_path, expected_keys, model_label):
     """Require exact schedule-level identity equality, not merely equal row counts."""
     frame = pd.read_csv(predictions_path)
@@ -241,6 +260,10 @@ def _evaluate_neural(artifact_root, data_root, output_root, source_integrity, ex
             raise FileNotFoundError(f"Evaluator did not produce expected outputs for {key}")
         summary, intervals, metrics_frame = _summary_from_program_metrics(
             metrics_path, seed=314159 + model_seed,
+        )
+        expected_programs = {name for name, _ in expected_schedule_keys}
+        _validate_program_identity(
+            metrics_frame, expected_programs, f"{architecture} seed {model_seed}"
         )
         prediction_rows = _validate_schedule_identity(
             predictions_path, expected_schedule_keys, f"{architecture} seed {model_seed}"
