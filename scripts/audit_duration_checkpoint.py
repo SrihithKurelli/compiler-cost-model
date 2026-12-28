@@ -55,7 +55,7 @@ def _audit_internal_checksums(artifact_dir):
         relative = PurePosixPath(raw_path.replace("\\", "/"))
         if relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts):
             raise ValueError(f"Unsafe checksum path on line {line_number}: {raw_path}")
-        if relative.as_posix() == "SHA256SUMS":
+        if relative.name == "SHA256SUMS":
             if self_entry:
                 raise ValueError("Duplicate SHA256SUMS self-checksum entry")
             self_entry = True
@@ -84,10 +84,11 @@ def _audit_internal_checksums(artifact_dir):
                 raise ValueError(f"Checksum path escapes artifact directory: {relative}")
             matches = [candidate]
         else:
-            suffix = PurePosixPath(relative).parts
+            parts = PurePosixPath(relative).parts
+            suffixes = [parts[index:] for index in range(len(parts))]
             matches = [
                 path.resolve() for path in artifact_files
-                if tuple(path.relative_to(root).parts[-len(suffix):]) == suffix
+                if tuple(path.relative_to(root).parts) in suffixes
             ]
         if len(matches) != 1:
             raise ValueError(
