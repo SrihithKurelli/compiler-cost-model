@@ -1,6 +1,6 @@
 # LOOPerCostModel
 
-[![Python CI](https://github.com/SrihithKurelli/compiler-cost-model/actions/workflows/python-ci.yml/badge.svg?branch=main)](https://github.com/SrihithKurelli/compiler-cost-model/actions/workflows/python-ci.yml)
+[![Python CI](https://github.com/SrihithKurelli/compiler-cost-model/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/SrihithKurelli/compiler-cost-model/actions/workflows/python-ci.yml)
 
 A learned cost-model research project for the [LOOPer](https://ieeexplore.ieee.org/document/11282943)
 polyhedral autoscheduler. This repository contains the original Recursive-LSTM model,
