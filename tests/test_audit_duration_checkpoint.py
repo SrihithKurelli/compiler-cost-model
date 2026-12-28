@@ -3,7 +3,7 @@ import json
 import pytest
 import torch
 
-from scripts.audit_duration_checkpoint import audit_checkpoint
+from scripts.audit_duration_checkpoint import _audit_internal_checksums, audit_checkpoint
 
 
 def _history(values, *, include_best=False):
@@ -18,6 +18,28 @@ def _history(values, *, include_best=False):
     return rows
 
 
+
+
+
+def _write_checksums(root, *, include=None):
+    import hashlib
+    from pathlib import Path
+
+    root = Path(root)
+    paths = sorted(
+        path for path in root.rglob("*")
+        if path.is_file() and path.name != "SHA256SUMS"
+    )
+    if include is not None:
+        selected = set(include)
+        paths = [path for path in paths if path.relative_to(root).as_posix() in selected]
+    lines = [
+        f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(root).as_posix()}"
+        for path in paths
+    ]
+    (root / "SHA256SUMS").write_text("\n".join(lines) + ("\n" if lines else ""))
+
+
 def _source(path):
     path.write_text(json.dumps({
         "dataset_revision": "d97fc54",
@@ -29,6 +51,7 @@ def _source(path):
         },
         "sha256": {},
     }))
+    _write_checksums(path.parent)
 
 
 def test_transformer_checkpoint_metadata_matches_selected_epoch(tmp_path):
@@ -116,3 +139,60 @@ def test_embedded_source_hashes_must_match_immutable_reference(tmp_path):
             tmp_path, history_path, checkpoint_path, source,
             "orderless_transformer", 42,
         )
+
+
+def test_checksum_audit_rejects_missing_manifest(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    with pytest.raises(FileNotFoundError, match="required checksum manifest"):
+        _audit_internal_checksums(tmp_path)
+
+
+def test_checksum_audit_rejects_empty_manifest(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    (tmp_path / "SHA256SUMS").write_text("\n")
+    with pytest.raises(ValueError, match="empty"):
+        _audit_internal_checksums(tmp_path)
+
+
+def test_checksum_audit_rejects_incomplete_file_coverage(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    (tmp_path / "history.json").write_text("{}")
+    _write_checksums(tmp_path, include={"checkpoint.bin"})
+    with pytest.raises(ValueError, match="does not cover every artifact file"):
+        _audit_internal_checksums(tmp_path)
+
+
+def test_checksum_audit_rejects_duplicate_manifest_entries(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    _write_checksums(tmp_path)
+    manifest = (tmp_path / "SHA256SUMS").read_text()
+    (tmp_path / "SHA256SUMS").write_text(manifest + manifest)
+    with pytest.raises(ValueError, match="Duplicate checksum manifest entry"):
+        _audit_internal_checksums(tmp_path)
+
+
+def test_checksum_audit_rejects_checksum_mismatch(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    _write_checksums(tmp_path)
+    (tmp_path / "checkpoint.bin").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        _audit_internal_checksums(tmp_path)
+
+
+def test_checksum_audit_rejects_unsafe_paths(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    (tmp_path / "SHA256SUMS").write_text("0" * 64 + "  ../checkpoint.bin\n")
+    with pytest.raises(ValueError, match="Unsafe checksum path"):
+        _audit_internal_checksums(tmp_path)
+
+
+def test_checksum_audit_reports_complete_coverage(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    (tmp_path / "nested").mkdir()
+    (tmp_path / "nested" / "history.json").write_text("{}")
+    _write_checksums(tmp_path)
+    result = _audit_internal_checksums(tmp_path)
+    assert result["valid"] is True
+    assert result["checked_files"] == 2
+    assert result["covered_files"] == 2
+    assert result["uncovered_files"] == 0
