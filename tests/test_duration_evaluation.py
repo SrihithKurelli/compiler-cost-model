@@ -10,6 +10,7 @@ from scripts.run_duration_evaluation import (
     _holm_adjust,
     _load_expected_schedule_keys,
     _summary_from_program_metrics,
+    _validate_program_identity,
     _validate_schedule_identity,
 )
 
@@ -125,3 +126,15 @@ def test_load_expected_schedule_keys_from_frozen_jsonl_gz(tmp_path):
     assert len(keys) == 57750
     assert ("program_0", 0) in keys
     assert ("program_499", 364) in keys
+
+
+
+def test_program_identity_validator_rejects_same_count_wrong_programs():
+    frame = pd.DataFrame({"program_name": ["program_a", "program_b"]})
+    assert _validate_program_identity(
+        frame, {"program_a", "program_b"}, "test model"
+    ) == 2
+    with pytest.raises(ValueError, match="program identities differ"):
+        _validate_program_identity(
+            frame, {"program_a", "program_c"}, "test model"
+        )
