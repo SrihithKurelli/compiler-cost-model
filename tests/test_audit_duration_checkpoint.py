@@ -233,3 +233,59 @@ def test_checksum_audit_rejects_ambiguous_suffix_resolution(tmp_path):
     )
     with pytest.raises(ValueError, match="resolve to exactly one artifact file"):
         _audit_internal_checksums(tmp_path)
+
+
+def test_legacy_source_integrity_schema_matches_immutable_reference(tmp_path):
+    artifact_dir = tmp_path / "artifact"
+    artifact_dir.mkdir()
+    history_path = artifact_dir / "history.json"
+    history_path.write_text(json.dumps(_history([10.0] * 20)))
+    checkpoint_path = artifact_dir / "best_transformer.pt"
+    torch.save({
+        "model_state_dict": {"weight": torch.ones(2)},
+        "context_mean": torch.zeros(4),
+        "context_std": torch.ones(4),
+        "epoch": 1,
+        "valid_mape": 10.0,
+        "model_config": {"use_positional_encoding": False},
+    }, checkpoint_path)
+
+    required_hashes = {
+        "data/processed/looperset_train_common_seed42.jsonl.gz": "1" * 64,
+        "data/processed/looperset_validation_tune_common_seed42.jsonl.gz": "2" * 64,
+        "data/processed/looperset_validation_test_common_seed42.jsonl.gz": "3" * 64,
+        "data/processed/validation_split_seed314159.json": "4" * 64,
+    }
+    reference = {
+        "dataset_revision": "d97fc54",
+        "seed": 42,
+        "decompressed_lines": {
+            "looperset_train_common_seed42.jsonl.gz": 5000,
+            "looperset_validation_tune_common_seed42.jsonl.gz": 500,
+            "looperset_validation_test_common_seed42.jsonl.gz": 500,
+        },
+        "sha256": {
+            **required_hashes,
+            "runs/matched_seed42_5000_1000/experiment_metadata.json": "5" * 64,
+        },
+    }
+    reference_path = tmp_path / "immutable_reference.json"
+    reference_path.write_text(json.dumps(reference))
+    embedded = {
+        "dataset_revision": "d97fc54",
+        "train_candidates": 5000,
+        "tuning_programs": 500,
+        "test_programs": 500,
+        "seed": 42,
+        "device": "cpu",
+        "sha256": required_hashes,
+    }
+    (artifact_dir / "source_integrity.json").write_text(json.dumps(embedded))
+    _write_checksums(artifact_dir)
+
+    result = audit_checkpoint(
+        artifact_dir, history_path, checkpoint_path, reference_path,
+        "orderless_transformer", 42,
+    )
+    assert result["selected_epoch"] == 1
+    assert result["internal_checksums"]["covered_files"] == 4
