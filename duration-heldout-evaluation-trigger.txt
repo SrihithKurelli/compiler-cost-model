@@ -1,1 +1,2 @@
 Trigger frozen 20-epoch duration evaluation after exact-head CI and independent artifact-integrity audit. CPU-only; immutable source and checkpoint artifact IDs/digests are pinned in the workflow.
+Import-path fix committed as 5ea13084193723bf23d1e1432a49950063c57708; rerun frozen evaluation against corrected head.
