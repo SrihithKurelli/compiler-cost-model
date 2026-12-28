@@ -116,7 +116,8 @@ The final evaluation artifact contains 139 ZIP members: the 138 payload files li
 
 - Frozen evaluation: [run 52237659416](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52237659416).
 - Exact-head Python CI before the independent audit additions: [run 52237665781](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52237665781).
-- Independent result-audit workflow: `.github/workflows/duration-results-audit.yml`; it downloads the immutable evaluation artifact by run ID and checks the recorded digest before examining results.
+- Independent result-audit workflow: [run 52247911319](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52247911319) **passed** with SciPy 1.17.1. It verified the outer artifact digest, all 138 payload checksums, 12 prediction identity files, nine neural checkpoint audits, 18 paired comparisons, 126 paired metric tests, 2,000 bootstrap resamples per analysis, and all 21 Holm correction families. Its machine-readable audit report is preserved as artifact `18030718312`.
+- Latest exact-head Python CI at the time of this update: run `52247914391` on commit `2b3c7466c77ded56826fe5a72c6c8db716c4dda4`; check its final conclusion before merge.
 - PR #15: https://github.com/SrihithKurelli/compiler-cost-model/pull/15
 - PR #16: https://github.com/SrihithKurelli/compiler-cost-model/pull/16
 
