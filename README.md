@@ -299,16 +299,15 @@ execution time and the schedule execution time, with the lower bound clipped at
 weight during training. Hyperparameters and early stopping are selected using the
 program-level tuning partition.
 
-#### Matched evaluation protocol
+#### Historical 1,000-program protocol
 
-The XGBoost baseline uses the same program-disjoint training, tuning, and held-out
-test partitions as the matched Transformer experiment:
+The following command and pilot table below document the **historical 1,000-training-program experiment** (1,000 train / 500 tune / 500 held-out programs). They are retained for reproducibility and must not be confused with the later matched 5,000-program experiments.
 
 | Partition | Programs | Purpose |
 | --- | ---: | --- |
 | Training | 1,000 | Fit model parameters |
 | Tuning | 500 | Select the number of boosting rounds |
-| Held-out test | 500 | Final evaluation only |
+| Held-out test | 500 | Previously exposed benchmark evaluation |
 
 The comparison uses common accepted schedules so that the models are evaluated on
 the same candidate schedules. The LOOPerSet source revision used by the experiment
@@ -331,6 +330,17 @@ python scripts/train_xgboost_baseline.py \
 The output directory contains per-seed model files, predictions, per-program
 metrics, and summary files. `all_seed_summary.json` aggregates the results across
 the three seeds.
+
+The historical pilot results below belong only to that 1,000-training-program protocol.
+
+#### Matched 5,000-program experiments (separate protocols)
+
+Two later experiments use the immutable common source artifact (LOOPerSet revision `d97fc54`, sampling seed 42, split seed 314159; 5,000 train / 500 tune / 500 held-out programs; 629,951 / 60,367 / 57,750 schedules):
+
+1. **1,000-round matched pilot:** run [#52129493072](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52129493072), artifact `17983648654`. This is a cap-limited pilot: seeds 42 and 2026 reached iterations 999 and 998. Do not treat it as the final tuned baseline.
+2. **Final matched 2,000-round XGBoost:** run [#52131160973](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52131160973), artifact `17985047007`. The run used pinned dependencies, tuning-only early stopping with 100-round patience, saved tuning curves, and did not exhaust the 2,000-round cap. Its external ZIP SHA-256 is `9bbfa5cea30bf3109fdc59d491deb1ccbb11cd77fce5dfb0e6a61fbb7f5b1c1a`; the artifact's 19 internal file checksums were independently verified. The final metrics and identity manifest are preserved in the artifact; they must be used rather than the historical 1,000-program table above.
+
+These 5,000-program runs use the same previously exposed fixed holdout described in the duration-study disclosure. Results are comparable on the requested identities but are not fresh unbiased generalization estimates.
 
 #### Pilot results
 
