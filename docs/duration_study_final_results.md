@@ -66,6 +66,10 @@ The LSTM output contains 1,651 schedule targets at the configured 0.01 speedup f
 
 These are genuine failures of the learned schedule ranking under the measured-time objective. They must remain in the reported metrics. Median and P90 regret are included to show the skew, but must not replace or conceal mean regret. The LSTM's lower-bound target clipping is also a limitation to discuss; it does not justify removing these programs after seeing test results.
 
+## Inference/search interface scope
+
+The existing `looper_search_interface/` is a standalone live-search adapter for the Recursive-LSTM checkpoint format. The frozen evaluation workflow successfully smoke-tested it with a real trained LSTM checkpoint. The Transformer and XGBoost models in this study are offline comparison/evaluation models; they are **not** currently deployable through this LSTM-only three-line C++ search adapter. Their use in live search would require separate architecture-specific adapters and feature pipelines. This boundary is now stated in the search-interface README so a user does not accidentally pass an incompatible checkpoint.
+
 ## Statistical analysis
 
 The evaluation artifact contains 18 paired model comparisons: six unique model pairs for each of three seeds. Each pair has 500 matched program-level observations and seven metrics. The analysis uses 2,000 bootstrap resamples per paired metric and a Wilcoxon signed-rank test. Holm adjustment is applied to the six model-pair p-values separately within each seed and metric (21 correction families total).
