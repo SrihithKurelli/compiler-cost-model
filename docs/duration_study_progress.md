@@ -145,3 +145,15 @@ No evaluation run, merge, or main-branch write was initiated. Exact PR-head CI a
 - The held-out evaluation workflow now points to the completed LSTM seed-15 run `52186854825`. It has not been triggered. Before triggering, complete a deeper audit of prediction-level schedule identity matching, XGBoost archive identity/checksum semantics, and evaluation/report aggregation. The fixed holdout remains previously exposed and must not be described as untouched.
 
 No evaluation run, merge, main-branch write, artifact deletion, or GPU work was initiated in this update.
+
+## Final matched evaluation — 2026-12-28
+
+The nine primary neural checkpoints and the matched XGBoost artifact have now been evaluated on the fixed 500-program / 57,750-schedule benchmark. Frozen evaluation run `52237659416`, job `161539615324`, completed successfully and uploaded artifact `18026573899` (`duration-heldout-comparison-3-seeds-4-models`). The outer ZIP SHA-256 is `6a6d5b2ced37265389af742caa407049211af49cb3609b38934880b0a46dce72`.
+
+The output contains 139 ZIP members: 138 payload files covered by `SHA256SUMS`, plus the checksum manifest. All 138 payload digests and ZIP CRCs were independently verified. All 12 prediction files contain the same exact 57,750 unique `(program_name, schedule_index)` identities. The 18 paired comparisons contain 500 matched programs each.
+
+The final result tables, per-seed values, checkpoint selection, provenance, held-out exposure, statistical protocol, and interpretation of LSTM regret outliers are recorded in [duration_study_final_results.md](duration_study_final_results.md). In brief, Ordered Transformer has the lowest mean MAPE; XGBoost has the strongest mean ranking metrics and top-1 schedule selection; Recursive LSTM has substantially weaker ranking and highly skewed regret. The fixed held-out benchmark remains previously exposed and must not be described as a fresh untouched test.
+
+An independent pinned-version result-audit workflow was added at `.github/workflows/duration-results-audit.yml`. It checks the immutable artifact digest, all internal checksums, exact identities, per-seed and across-seed summaries, all paired bootstrap intervals, Wilcoxon tests, and Holm corrections. Its run and exact-head CI must pass before the repository is accepted for merge.
+
+A 10,000-program extension is deferred for this submission. The 5,000-program three-seed/four-model matrix is complete; doubling the training population would materially expand CPU time without being required to close the current comparison. This is a scope decision, not a claim of technical impossibility. No 10,000-program run was performed.
