@@ -194,14 +194,14 @@ def audit_checkpoint(artifact_dir, history_path, checkpoint_path, source_integri
         if "Training complete" not in log_text or "Best checkpoint:" not in log_text:
             raise ValueError("LSTM training log lacks completion/checkpoint markers")
         logged_best = re.search(
-            r"best program-weighted val MAPE\\s+([0-9]+(?:\\.[0-9]+)?)",
+            r"best program-weighted val MAPE\s+([0-9]+(?:\.[0-9]+)?)",
             log_text,
         )
         if logged_best is None or not math.isclose(
             float(logged_best.group(1)), minimum, rel_tol=1e-7, abs_tol=1e-5
         ):
             raise ValueError("LSTM training-log best MAPE does not match tuning history")
-        logged_checkpoint = re.search(r"^Best checkpoint:\\s*(.+)$", log_text, re.MULTILINE)
+        logged_checkpoint = re.search(r"^Best checkpoint:\s*(.+)$", log_text, re.MULTILINE)
         if logged_checkpoint is None or Path(logged_checkpoint.group(1).strip()).name != checkpoint_path.name:
             raise ValueError("LSTM training-log checkpoint path does not match audited checkpoint")
         checkpoint_metadata = {
