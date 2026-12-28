@@ -44,6 +44,7 @@ def _source(path):
     path.write_text(json.dumps({
         "dataset_revision": "d97fc54",
         "seed": 42,
+        "device": "cpu",
         "decompressed_lines": {
             "looperset_train_common_seed42.jsonl.gz": 5000,
             "looperset_validation_tune_common_seed42.jsonl.gz": 500,
