@@ -117,7 +117,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: duration-lstm-seed15-5000-20epochs
-          run-id: "52095786361"
+          run-id: "52186854825"
           repository: ${{ github.repository }}
           github-token: ${{ github.token }}
           path: ${{ env.ARTIFACT_ROOT }}/lstm-seed15
