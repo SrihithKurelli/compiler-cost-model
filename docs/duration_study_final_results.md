@@ -121,4 +121,16 @@ The final evaluation artifact contains 139 ZIP members: the 138 payload files li
 - PR #15: https://github.com/SrihithKurelli/compiler-cost-model/pull/15
 - PR #16: https://github.com/SrihithKurelli/compiler-cost-model/pull/16
 
-Both PRs remain open and unmerged pending the final independent result-audit workflow, repository consistency review, and exact-head CI. No main-branch writes, force pushes, artifact deletions, or GPU work are part of this completion process.
+## Repository completion — 2026-12-28
+
+Both pull requests have been merged normally after the independent artifact/research audit and exact-head CI gates passed:
+
+- PR #16 XGBoost baseline: merge commit `78cb7ffebbd9eda8cfffc85d514cf5875e520195`.
+- PR #15 complete duration study: merge commit `9b1e7aea431d245dd7b2b80504b7d112d5ed1714`.
+- PR #15 integration commit: `250ea08013cfbc5c57fc9579310433412ddfcab1`, with both PR #15 and PR #16 merge histories preserved as parents.
+- Integrated PR #15 exact-head CI: run `52248706156`, passed.
+- Post-merge main CI after PR #16: run `52248616062`, passed.
+- Post-merge main CI after PR #15: run `52248861168`, passed.
+- Independent pinned result audit: run `52247911319`, passed; report artifact `18030718312`.
+
+The final main branch contains the matched XGBoost workflow and tests, the combined trainer (including tuning-history metadata and schedule identities), the complete three-seed/four-model evaluation, and the independent artifact-audit workflow. No force pushes, artifact deletions, or GPU work were performed.

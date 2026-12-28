@@ -97,3 +97,9 @@ The independent audit verified the outer artifact digest, all 138 internal paylo
 **Holdout disclosure:** this fixed test set was already evaluated in historical five-epoch pilots for every architecture and seed. Ordered Transformer seed 42 was also evaluated in the 20-epoch source run. The 20-epoch checkpoint selection used tuning-only MAPE, but the benchmark is not untouched or a fresh unbiased generalization set.
 
 The 10,000-program extension is deferred for this submission. The full 5,000-program comparison is complete; a larger experiment is a separate scalability question and would materially increase CPU runtime.
+
+## Repository completion
+
+PR #16 was merged normally at `78cb7ffebbd9eda8cfffc85d514cf5875e520195`. The full duration-study PR #15 was then merged at `9b1e7aea431d245dd7b2b80504b7d112d5ed1714`. Its integrated branch retained the XGBoost workflow, identity-manifest generator, tests, tuning-history metadata, and exact schedule-index output.
+
+The integrated PR #15 CI passed in run `52248706156`. Post-merge main CI passed after PR #16 in run `52248616062` and after PR #15 in run `52248861168`. The independent pinned SciPy 1.17.1 result audit passed in run `52247911319`; report artifact `18030718312` is preserved.
