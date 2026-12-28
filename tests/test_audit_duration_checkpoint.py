@@ -203,7 +203,33 @@ def test_checksum_audit_reports_but_does_not_trust_self_entry(tmp_path):
     (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
     _write_checksums(tmp_path)
     manifest = (tmp_path / "SHA256SUMS").read_text()
-    (tmp_path / "SHA256SUMS").write_text(manifest + "0" * 64 + "  SHA256SUMS\n")
+    (tmp_path / "SHA256SUMS").write_text(
+        manifest + "0" * 64 + "  results/checkpoint_run/SHA256SUMS\n"
+    )
     result = _audit_internal_checksums(tmp_path)
     assert result["self_entry_present"] is True
     assert result["checked_files"] == 1
+
+
+def test_checksum_audit_resolves_archive_root_prefix_stripping(tmp_path):
+    (tmp_path / "checkpoint.bin").write_bytes(b"checkpoint")
+    import hashlib
+
+    digest = hashlib.sha256(b"checkpoint").hexdigest()
+    (tmp_path / "SHA256SUMS").write_text(
+        f"{digest}  results/checkpoint_run/checkpoint.bin\n"
+    )
+    result = _audit_internal_checksums(tmp_path)
+    assert result["checked_files"] == 1
+
+
+def test_checksum_audit_rejects_ambiguous_suffix_resolution(tmp_path):
+    (tmp_path / "left").mkdir()
+    (tmp_path / "right").mkdir()
+    (tmp_path / "left" / "checkpoint.bin").write_bytes(b"one")
+    (tmp_path / "right" / "checkpoint.bin").write_bytes(b"two")
+    (tmp_path / "SHA256SUMS").write_text(
+        "0" * 64 + "  results/checkpoint_run/checkpoint.bin\n"
+    )
+    with pytest.raises(ValueError, match="resolve to exactly one artifact file"):
+        _audit_internal_checksums(tmp_path)
