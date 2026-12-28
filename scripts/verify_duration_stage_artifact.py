@@ -74,6 +74,18 @@ def verify(root: Path) -> dict:
             )
         decompressed_lines[path.name] = count
     hashes = {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest() for path in (metadata_path, split_path, train_programs_path, train, tune, test)}
+    # The immutable source bundle predates per-artifact SHA256SUMS files. Pin its
+    # GitHub artifact digest in the workflow, then create a deterministic local
+    # tree manifest so subsequent checkpoint audits also cover every extracted file.
+    artifact_tree_hashes = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and path.name != "SHA256SUMS":
+            artifact_tree_hashes[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path = root / "SHA256SUMS"
+    manifest_path.write_text(
+        "".join(f"{digest}  {relative}\\n" for relative, digest in artifact_tree_hashes.items()),
+        encoding="utf-8",
+    )
     return {
         "dataset_revision": "d97fc54",
         "train_candidates": 5000,
@@ -85,6 +97,8 @@ def verify(root: Path) -> dict:
         "device": "cpu",
         "decompressed_lines": decompressed_lines,
         "sha256": hashes,
+        "artifact_tree_sha256": artifact_tree_hashes,
+        "artifact_tree_manifest": "SHA256SUMS",
     }
 
 if __name__ == "__main__":
