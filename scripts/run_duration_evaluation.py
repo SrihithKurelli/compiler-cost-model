@@ -14,8 +14,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.audit_duration_checkpoint import _audit_internal_checksums, audit_checkpoint
-from scripts.compare_paired_metrics import METRICS, paired_comparison
+try:
+    from scripts.audit_duration_checkpoint import _audit_internal_checksums, audit_checkpoint
+    from scripts.compare_paired_metrics import METRICS, paired_comparison
+except ModuleNotFoundError as exc:
+    # Direct execution (`python scripts/run_duration_evaluation.py`) puts the
+    # scripts directory, not the repository root, at sys.path[0].
+    if exc.name != "scripts":
+        raise
+    from audit_duration_checkpoint import _audit_internal_checksums, audit_checkpoint
+    from compare_paired_metrics import METRICS, paired_comparison
 
 
 PRIMARY = [
@@ -304,7 +312,12 @@ def _evaluate_neural(artifact_root, data_root, output_root, source_integrity, ex
 
 
 def _audit_xgboost(xgb_root, source_integrity, output_root, expected_schedule_keys, test_path):
-    from scripts.train_xgboost_baseline import FEATURE_NAMES, calculate_metrics, load_split
+    try:
+        from scripts.train_xgboost_baseline import FEATURE_NAMES, calculate_metrics, load_split
+    except ModuleNotFoundError as exc:
+        if exc.name != "scripts":
+            raise
+        from train_xgboost_baseline import FEATURE_NAMES, calculate_metrics, load_split
 
     root = Path(xgb_root)
     X_test, test_frame = load_split(test_path)
