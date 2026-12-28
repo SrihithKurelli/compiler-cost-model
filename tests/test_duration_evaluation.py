@@ -116,11 +116,12 @@ def test_load_expected_schedule_keys_from_frozen_jsonl_gz(tmp_path):
     path = tmp_path / "test.jsonl.gz"
     with gzip.open(path, "wt", encoding="utf-8") as stream:
         for program_index in range(500):
+            schedule_count = 365 if program_index == 499 else 115
             stream.write(json.dumps({
                 "program_name": f"program_{program_index}",
-                "schedules_list": [{"id": 0}] * 115,
+                "schedules_list": [{"id": 0}] * schedule_count,
             }) + "\n")
     keys = _load_expected_schedule_keys(path)
     assert len(keys) == 57750
     assert ("program_0", 0) in keys
-    assert ("program_499", 114) in keys
+    assert ("program_499", 364) in keys
