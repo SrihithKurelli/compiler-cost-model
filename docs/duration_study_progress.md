@@ -115,3 +115,21 @@ The source artifact from run `52015137615` additionally contains 20-epoch Ordere
 ### Trigger-filter follow-up
 
 A later metadata-only workflow edit exposed one remaining trigger-filter issue: the two Ordered Transformer workflows also listed their own workflow YAML files in `push.paths`. Updating those files queued two more runs, `52131365660` (Ordered seed 15) and `52131368918` (Ordered seed 2026). Both were pending with no job record at the last check. The workflows have now been corrected so **only their explicit marker files** trigger training; workflow-file edits no longer start model runs. These two queued attempts, if they start, are noncanonical duplicates and will be preserved/audited, not counted as primary results. The existing per-workflow concurrency groups remain in place.
+
+
+## Recovery follow-up — 2026-12-28 10:13 JST
+
+The original LSTM seed-15 retry (run `52133677901`, attempt 4, job `161330223866`) failed with runner exit 143 during validation feature extraction. The derived-cache recovery fix was committed on this branch:
+- `06f515717e75df1f7114e7d8dc1ca80a93b7943e`: per-worker completion markers, 100-program flush cadence, incomplete-worker-only rebuild, worker exit-code checks.
+- `ce39cb47a2a6b230785f0846cf9f058d925db37a`: regression tests for interrupted-worker recovery and zero workers.
+- `810edf4d0346943afdc66abfc8a9c087526fd20e`: retry marker update.
+
+The recovery test workflow `52186859875`, job `161377149350`, completed successfully. GitHub job steps show unit tests, the original LSTM baseline smoke test, and Python module compilation all passed.
+
+The corrected LSTM seed-15 run is `52186854825`, job `161377132948`. At the latest retrieved log (2026-12-28 00:56 UTC / 09:56 JST), the training process was on epoch 14 [train], at 2,749/2,871 batches in the retrieved tail. The job remained in progress; preservation, 20-epoch verification, provenance, checksums, and artifact upload were pending. No artifact had been uploaded at the latest artifact query. This run is not counted as complete.
+
+A frozen-evaluation workflow defect was found during review: its seed-15 LSTM download still referenced failed run `52095786361`. The workflow was corrected in commit `34ef7847a57567d2e584b85fabd7449e72725469` to download from run `52186854825`; the artifact name remains `duration-lstm-seed15-5000-20epochs`. The evaluation must not be triggered until this run has successfully uploaded a fully audited artifact.
+
+The README's XGBoost section previously labelled the historical 1,000-training-program protocol as the matched evaluation protocol. Commit `1b272d8829ec1fffa632738ee925eec6850a8d9a` now explicitly separates that historical 1,000-program experiment from the cap-limited 1,000-round matched 5,000-program pilot (run `52129493072` / artifact `17983648654`) and the final matched 5,000-program 2,000-round run (run `52131160973` / artifact `17985047007`). Historical tables and commands are retained.
+
+No evaluation run, merge, or main-branch write was initiated. Exact PR-head CI and full research acceptance remain outstanding.
