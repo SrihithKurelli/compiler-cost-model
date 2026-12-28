@@ -80,3 +80,20 @@ XGBoost's 1,000-round pilot results are schedule-level predictions summarized as
 Each seed has 500 unique program-level metric rows and 57,750 schedule-level predictions. The identity manifest confirms zero train/tuning/test program overlap, 5,000 / 500 / 500 programs, 629,951 / 60,367 / 57,750 common schedules, one identity schedule per program, and zero duplicate schedule keys. The split-file SHA-256 values match the immutable source artifact. The test program-name digest is `df05a27a83e5a9bbe6682175caac022616fcc40ad412ab1098d8d2aacc176426`.
 
 The 1,000-round pilot is retained as a cap-limited diagnostic. The 2,000-round run is the primary matched XGBoost result because all seeds selected a best iteration before the cap and the saved tuning curves independently confirm the selected iteration. Held-out metrics were generated after tuning-only early stopping; they did not affect round selection. The fixed holdout was previously evaluated in historical five-epoch pilots, so these are comparative results on a previously exposed benchmark set, not fresh generalization estimates.
+
+## Completed four-model 20-epoch comparison
+
+The final matched XGBoost result above was subsequently evaluated alongside Ordered Transformer, Orderless Transformer, and Recursive LSTM in the frozen three-seed, 20-epoch study.
+
+- Frozen evaluation run: [52237659416](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52237659416)
+- Evaluation artifact: `18026573899`
+- Outer SHA-256: `6a6d5b2ced37265389af742caa407049211af49cb3609b38934880b0a46dce72`
+- Independent pinned SciPy 1.17.1 audit: [run 52247911319](https://github.com/SrihithKurelli/compiler-cost-model/actions/runs/52247911319), passed; audit report artifact `18030718312`.
+
+Across the three seeds, XGBoost achieved mean Spearman 0.6384 ± 0.0034, nDCG 0.9235 ± 0.0010, nDCG@5 0.7716 ± 0.0026, nDCG@1 0.7298 ± 0.0048, and top-1 optimal selection 14.00% ± 1.11%. Its mean MAPE was 75.8724% ± 0.2208 and mean regret 96.91% ± 8.38%. Ordered Transformer achieved the lowest mean MAPE at 46.8658% ± 0.1185; therefore XGBoost should be described as strongest on ranking and top-1 selection, not as the universal winner.
+
+The independent audit verified the outer artifact digest, all 138 internal payload checksums, all 12 prediction identity files, nine neural checkpoint audits, 18 paired comparisons, 126 paired metric tests, 2,000 bootstrap resamples per analysis, and all 21 Holm correction families. The three-seed results use the same fixed 500 held-out program identities and 57,750 schedule identities per seed.
+
+**Holdout disclosure:** this fixed test set was already evaluated in historical five-epoch pilots for every architecture and seed. Ordered Transformer seed 42 was also evaluated in the 20-epoch source run. The 20-epoch checkpoint selection used tuning-only MAPE, but the benchmark is not untouched or a fresh unbiased generalization set.
+
+The 10,000-program extension is deferred for this submission. The full 5,000-program comparison is complete; a larger experiment is a separate scalability question and would materially increase CPU runtime.
