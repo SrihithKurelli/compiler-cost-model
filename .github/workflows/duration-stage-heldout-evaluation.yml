@@ -43,7 +43,7 @@ jobs:
 
       - name: Verify pinned GitHub artifact identities and digests
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           python - <<'PY'
           import json
