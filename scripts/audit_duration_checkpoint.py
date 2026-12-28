@@ -128,6 +128,18 @@ def _audit_internal_checksums(artifact_dir):
     }
 
 
+def _source_split_counts(source):
+    """Normalize current and legacy provenance schemas to the same split-count map."""
+    counts = source.get("decompressed_lines")
+    if counts is None:
+        counts = {
+            "looperset_train_common_seed42.jsonl.gz": source.get("train_candidates"),
+            "looperset_validation_tune_common_seed42.jsonl.gz": source.get("tuning_programs"),
+            "looperset_validation_test_common_seed42.jsonl.gz": source.get("test_programs"),
+        }
+    return counts
+
+
 def _audit_source_integrity(path):
     source_path = Path(path)
     if not source_path.is_file():
@@ -135,7 +147,7 @@ def _audit_source_integrity(path):
     source = json.loads(source_path.read_text(encoding="utf-8"))
     if source.get("dataset_revision") != "d97fc54":
         raise ValueError("Unexpected source dataset revision")
-    counts = source.get("decompressed_lines", {})
+    counts = _source_split_counts(source)
     expected = {
         "looperset_train_common_seed42.jsonl.gz": 5000,
         "looperset_validation_tune_common_seed42.jsonl.gz": 500,
@@ -226,10 +238,30 @@ def audit_checkpoint(artifact_dir, history_path, checkpoint_path, source_integri
     embedded_source_path = artifact_dir / "source_integrity.json"
     if embedded_source_path.is_file():
         embedded_source = json.loads(embedded_source_path.read_text(encoding="utf-8"))
-        if embedded_source.get("sha256") != source.get("sha256"):
-            raise ValueError("Artifact source hashes do not match the immutable source artifact")
-        if embedded_source.get("decompressed_lines") != source.get("decompressed_lines"):
+        embedded_hashes = embedded_source.get("sha256")
+        reference_hashes = source.get("sha256")
+        if not isinstance(embedded_hashes, dict) or not embedded_hashes:
+            raise ValueError("Artifact source hashes are missing or empty")
+        if not isinstance(reference_hashes, dict) or not reference_hashes:
+            raise ValueError("Immutable source hashes are missing or empty")
+        required_source_files = {
+            "data/processed/looperset_train_common_seed42.jsonl.gz",
+            "data/processed/looperset_validation_tune_common_seed42.jsonl.gz",
+            "data/processed/looperset_validation_test_common_seed42.jsonl.gz",
+            "data/processed/validation_split_seed314159.json",
+        }
+        if not required_source_files.issubset(embedded_hashes):
+            missing = sorted(required_source_files - set(embedded_hashes))
+            raise ValueError(f"Artifact source hashes omit required immutable files: {missing}")
+        for relative, digest in embedded_hashes.items():
+            if reference_hashes.get(relative) != digest:
+                raise ValueError(
+                    f"Artifact source hashes do not match immutable source artifact: {relative}"
+                )
+        if _source_split_counts(embedded_source) != _source_split_counts(source):
             raise ValueError("Artifact source split counts do not match the immutable source artifact")
+        if embedded_source.get("device") != "cpu":
+            raise ValueError("Artifact source metadata does not confirm CPU execution")
     checksums = _audit_internal_checksums(artifact_dir)
     return {
         "architecture": architecture,
