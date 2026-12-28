@@ -151,7 +151,7 @@ def main():
             inputs = {
                 key: value.to(device)
                 for key, value in batch.items()
-                if isinstance(value, torch.Tensor)
+                if isinstance(value, torch.Tensor) and key != "schedule_index"
             }
             outputs = model(inputs).cpu().numpy()
             targets = batch["speedup"].numpy()
@@ -160,6 +160,7 @@ def main():
             for i, prediction in enumerate(outputs):
                 predictions.append({
                     "program_name": batch["program_name"][i],
+                    "schedule_index": int(batch["schedule_index"][i]),
                     "prediction": float(prediction),
                     "speedup": float(targets[i]),
                     "execution_time": float(execution_times[i]),
