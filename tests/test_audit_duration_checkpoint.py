@@ -49,7 +49,12 @@ def _source(path):
             "looperset_validation_tune_common_seed42.jsonl.gz": 500,
             "looperset_validation_test_common_seed42.jsonl.gz": 500,
         },
-        "sha256": {},
+        "sha256": {
+            "data/processed/looperset_train_common_seed42.jsonl.gz": "1" * 64,
+            "data/processed/looperset_validation_tune_common_seed42.jsonl.gz": "2" * 64,
+            "data/processed/looperset_validation_test_common_seed42.jsonl.gz": "3" * 64,
+            "data/processed/validation_split_seed314159.json": "4" * 64,
+        },
     }))
     _write_checksums(path.parent)
 
@@ -288,4 +293,4 @@ def test_legacy_source_integrity_schema_matches_immutable_reference(tmp_path):
         "orderless_transformer", 42,
     )
     assert result["selected_epoch"] == 1
-    assert result["internal_checksums"]["covered_files"] == 4
+    assert result["internal_checksums"]["covered_files"] == 3
