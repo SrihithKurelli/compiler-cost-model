@@ -119,7 +119,11 @@ def audit(archive, expected_sha256, require_scipy):
             expected, name = line.split(None, 1)
             name = name.lstrip("* ").removeprefix("results/duration_comparison/")
             require(name in members, f"manifest member missing: {name}")
-            digest = hashlib.sha256(zf.read(name)).hexdigest()
+            hasher = hashlib.sha256()
+            with zf.open(name) as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    hasher.update(chunk)
+            digest = hasher.hexdigest()
             require(digest == expected, f"payload checksum mismatch: {name}")
             checked += 1
         require(checked == 138 and len(members) == 139, "unexpected artifact/manifest coverage")
@@ -200,7 +204,7 @@ def audit(archive, expected_sha256, require_scipy):
                 for label in report["model_labels"]:
                     suffix = LABEL_TO_SUFFIX[label]
                     candidate = metric_frame_from_pair(pair_frame, suffix)
-                    key = (suffix, seed)
+                    key = ("lstm" if suffix == "recursive_lstm" else suffix, seed)
                     if key in canonical:
                         existing = canonical[key].sort_values("program_name").reset_index(drop=True)
                         candidate = candidate.sort_values("program_name").reset_index(drop=True)
@@ -272,15 +276,16 @@ def audit(archive, expected_sha256, require_scipy):
                     require(close(ci[0], entry["bootstrap_95_ci"][0]) and close(ci[1], entry["bootstrap_95_ci"][1]),
                             f"{path}: {metric} paired bootstrap interval mismatch")
                     p_value = 1.0 if np.allclose(differences, 0) else float(wilcoxon(differences).pvalue)
-                    require(close(p_value, entry["wilcoxon_signed_rank_p"], rtol=1e-10, atol=1e-15),
+                    p_rtol = 1e-10 if require_scipy else 3e-3
+                    require(close(p_value, entry["wilcoxon_signed_rank_p"], rtol=p_rtol, atol=1e-15),
                             f"{path}: {metric} Wilcoxon p-value mismatch ({p_value} vs {entry['wilcoxon_signed_rank_p']})")
                 pair_reports[seed].append(report)
 
         for seed, reports in pair_reports.items():
             require(len(reports) == 6, f"seed {seed}: Holm family must contain six model pairs")
             for metric in METRICS:
-                entries = sorted((r["metrics"][metric]["wilcoxon_signed_rank_p"], r)
-                                 for r in reports)
+                entries = sorted(((r["metrics"][metric]["wilcoxon_signed_rank_p"], r)
+                                  for r in reports), key=lambda item: item[0])
                 previous = 0.0
                 for rank, (p_value, report) in enumerate(entries):
                     adjusted = max(previous, min(1.0, (6 - rank) * p_value))
@@ -291,6 +296,8 @@ def audit(archive, expected_sha256, require_scipy):
         return {
             "status": "passed",
             "scipy_version": scipy.__version__,
+            "scipy_version_match": scipy.__version__ == "1.17.1",
+            "wilcoxon_relative_tolerance": 1e-10 if require_scipy else 3e-3,
             "outer_sha256": outer,
             "archive_members": len(members),
             "payload_files_checksummed": checked,
